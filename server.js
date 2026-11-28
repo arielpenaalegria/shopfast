@@ -135,7 +135,7 @@ const AUDIT_LABEL = {
   '/api/admin/users': 'Revendedor creado', '/api/admin/balance': 'Ajuste manual de saldo', '/api/admin/funds': 'Fondos consultados', '/api/admin/user-delete': 'Cuenta borrada',
   '/api/admin/user-update': 'Cuenta modificada', '/api/admin/family': 'Juego/región activado o quitado', '/api/admin/products': 'Paquete activado',
   '/api/admin/product-update': 'Paquete modificado', '/api/admin/resolve': 'Pedido resuelto a mano', '/api/admin/retry': 'Pedido reintentado',
-  '/api/admin/topup-recheck': 'Pago verificado otra vez', '/api/admin/topup-decide': 'Solicitud de saldo decidida', '/api/admin/topup-reject-spam': 'Limpieza de solicitudes spam', '/api/admin/wallet-remove': 'Billetera de confianza quitada', '/api/admin/wallet-add': 'Billetera de confianza agregada',
+  '/api/admin/topup-recheck': 'Pago verificado otra vez', '/api/admin/topup-decide': 'Solicitud de saldo decidida', '/api/admin/topup-reject-spam': 'Limpieza de solicitudes spam', '/api/admin/event': 'Evento cambiado', '/api/admin/wallet-remove': 'Billetera de confianza quitada', '/api/admin/wallet-add': 'Billetera de confianza agregada',
   '/api/admin/settings': 'Ajustes cambiados', '/api/admin/catalog-sync': 'Catálogo actualizado', '/api/admin/webhook-test': 'Aviso de prueba enviado',
   '/api/2fa/start': 'Activación de 2FA iniciada', '/api/2fa/confirm': '2FA activada', '/api/2fa/disable': '2FA desactivada', '/api/logout-all': 'Sesiones cerradas en todos los dispositivos',
   '/api/admin/backup-send': 'Respaldo enviado a Telegram', '/api/admin/restore': 'Respaldo restaurado', '/api/admin/rates-confirm': 'Tasas CUP confirmadas como vigentes',
@@ -751,24 +751,42 @@ route('POST', '/api/assistants/lock', 'reseller', async (req, res, u, b) => {
 // Cuenta las recargas COMPLETADAS de cada revendedor entre inicio y fin (hora de Cuba, UTC-5 en estas fechas).
 // Las recargas de sus asistentes suman a su revendedor. Las cuentas desactivadas no participan.
 // Los premios los paga el dueño a mano (Revendedores → Agregar saldo).
-const EVENT = {
-  name: 'Furia de Recargas',
+const EVENT_DEF = {
+  on: true, name: 'Furia de Recargas',
   desc: 'Evento Furia de Recargas, todos los vendedores compiten por estos increíbles premios. Deposita, Vende y Gana 🔥',
-  start: new Date(process.env.EVENT_START || '2026-11-27T00:00:00-05:00'), end: new Date(process.env.EVENT_END || '2026-12-11T00:00:00-05:00'),
-  prizes: ['🥇 10 USDT', '🥈 5 USDT', '🥉 3 USDT'],
-  showDaysAfter: 7, // la tabla final se sigue viendo 7 días después de terminar
+  start: process.env.EVENT_START || '2026-11-27T00:00:00-05:00', end: process.env.EVENT_END || '2026-12-11T00:00:00-05:00',
+  prizes: ['10 USDT', '5 USDT', '3 USDT'], top: 10, after_days: 7,
 };
+/** Configuración del evento: la cambia el dueño en Ajustes (se guarda en kv 'event_cfg'). */
+async function getEvent() {
+  let c = {}; try { const r = await kvGet('event_cfg'); if (r && r.value) c = JSON.parse(r.value); } catch {}
+  const e = { ...EVENT_DEF, ...c };
+  return { ...e, start: new Date(e.start), end: new Date(e.end) };
+}
+/** Diferencia (ms) entre la hora de Cuba y UTC en un instante. */
+function zoneOffset(ms) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Havana', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(new Date(ms)).map(x => [x.type, x.value]));
+  return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second) - Math.floor(ms / 1000) * 1000;
+}
+/** 'AAAA-MM-DDTHH:MM' en hora de Cuba → Date. */
+function cubaToDate(v) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(String(v || '')); if (!m) return null;
+  const g = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]); let t = g - zoneOffset(g); t = g - zoneOffset(t);
+  return new Date(t);
+}
+const dateToCuba = d => new Date(d.getTime() + zoneOffset(d.getTime())).toISOString().slice(0, 16);
 /** Nombre que ven los demás: el de su tienda, o el correo/usuario recortado (no se muestran correos completos). */
 const publicName = u => {
   if (u.store_name) return String(u.store_name).slice(0, 30);
   const n = String(u.username || ''), at = n.indexOf('@'), base = at > 0 ? n.slice(0, at) : n;
   return base.length <= 3 ? base[0] + '***' : base.slice(0, 3) + '***' + base.slice(-1);
 };
-let eventCache = { t: 0, rows: null };
-async function eventRows() {
-  if (eventCache.rows && Date.now() - eventCache.t < 30e3) return eventCache.rows;
+let eventCache = { t: 0, key: '', rows: null };
+async function eventRows(E) {
+  const key = E.start.getTime() + '-' + E.end.getTime();
+  if (eventCache.rows && eventCache.key === key && Date.now() - eventCache.t < 30e3) return eventCache.rows;
   const users = await C.users.find({ role: 'reseller' }).toArray(), byId = new Map(users.map(u => [u._id, u]));
-  const os = await C.orders.find({ status: 'completed', created_at: { $gte: EVENT.start, $lt: EVENT.end } }).toArray();
+  const os = await C.orders.find({ status: 'completed', created_at: { $gte: E.start, $lt: E.end } }).toArray();
   const agg = new Map();
   for (const o of os) {
     let u = byId.get(o.user_id); if (!u) continue;
@@ -779,21 +797,38 @@ async function eventRows() {
   }
   // empate: gana quien llegó primero a esa cantidad
   const rows = [...agg.values()].sort((x, y) => y.count - x.count || x.last - y.last).map((a, i) => ({ ...a, pos: i + 1, user: byId.get(a.id) }));
-  eventCache = { t: Date.now(), rows };
+  eventCache = { t: Date.now(), key, rows };
   return rows;
 }
 route('GET', '/api/event', 'any', async (req, res, u) => {
-  const now = Date.now();
-  if (now > EVENT.end.getTime() + EVENT.showDaysAfter * 864e5) return send(res, 200, { active: false });
-  const rows = await eventRows(), staff = u.role === 'admin' || u.role === 'subadmin';
+  const E = await getEvent(), now = Date.now();
+  if (!E.on || now > E.end.getTime() + E.after_days * 864e5) return send(res, 200, { active: false });
+  const rows = await eventRows(E), staff = u.role === 'admin' || u.role === 'subadmin';
   const meId = u.parent_id || u.id, mine = rows.find(r => r.id === meId);
   send(res, 200, {
-    active: true, name: EVENT.name, desc: EVENT.desc, prizes: EVENT.prizes,
-    start: EVENT.start.toISOString(), end: EVENT.end.toISOString(), now: new Date(now).toISOString(),
-    state: now < EVENT.start.getTime() ? 'soon' : now < EVENT.end.getTime() ? 'live' : 'ended',
-    rows: rows.slice(0, 50).map(r => ({ pos: r.pos, name: staff ? r.user.username : publicName(r.user), count: r.count, me: r.id === meId })),
+    active: true, name: E.name, desc: E.desc, prizes: E.prizes, top: E.top,
+    start: E.start.toISOString(), end: E.end.toISOString(), now: new Date(now).toISOString(),
+    state: now < E.start.getTime() ? 'soon' : now < E.end.getTime() ? 'live' : 'ended',
+    rows: rows.slice(0, staff ? 50 : E.top).map(r => ({ pos: r.pos, name: staff ? r.user.username : publicName(r.user), count: r.count, me: r.id === meId })),
     me: mine ? { pos: mine.pos, count: mine.count } : null, total: rows.length,
   });
+});
+route('GET', '/api/admin/event', 'admin', async (req, res) => {
+  const E = await getEvent();
+  send(res, 200, { on: E.on, name: E.name, desc: E.desc, prizes: E.prizes, top: E.top, after_days: E.after_days, start: dateToCuba(E.start), end: dateToCuba(E.end) });
+});
+route('POST', '/api/admin/event', 'admin', async (req, res, admin, b) => {
+  const st = cubaToDate(b.start), en = cubaToDate(b.end);
+  if (!st || !en) return send(res, 400, { error: 'Pon la fecha y hora de inicio y de fin.' });
+  if (en <= st) return send(res, 400, { error: 'El fin tiene que ser después del inicio.' });
+  const name = String(b.name || '').trim().slice(0, 60), desc = String(b.desc || '').trim().slice(0, 300);
+  if (!name) return send(res, 400, { error: 'Ponle nombre al evento.' });
+  const prizes = (Array.isArray(b.prizes) ? b.prizes : []).map(x => String(x || '').trim().slice(0, 40)).filter(Boolean).slice(0, 10);
+  if (!prizes.length) return send(res, 400, { error: 'Pon al menos el premio del 1er lugar.' });
+  const top = Math.min(50, Math.max(3, parseInt(b.top, 10) || 10)), after = Math.min(60, Math.max(0, parseInt(b.after_days, 10) || 0));
+  await kvSet('event_cfg', JSON.stringify({ on: !!b.on, name, desc, prizes, top, after_days: after, start: st.toISOString(), end: en.toISOString() }));
+  eventCache = { t: 0, key: '', rows: null };
+  send(res, 200, { ok: true });
 });
 
 // ---------- Mis ventas (hora de Cuba) ----------
