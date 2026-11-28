@@ -306,30 +306,50 @@ async function eventWidget(me) {
   const wasOpen = document.getElementById('evpanel') && !document.getElementById('evpanel').classList.contains('hidden');
   document.getElementById('evfab')?.remove(); document.getElementById('evpanel')?.remove(); clearInterval(evTimer);
   if (!d.active) return;
+  const staff = me.role !== 'reseller';
   const skew = Date.now() - new Date(d.now).getTime(), start = new Date(d.start).getTime(), end = new Date(d.end).getTime();
-  const left = ms => { ms = Math.max(0, ms); const s = Math.floor(ms / 1000), dd = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
-    return el('div', { class: 'evclock' }, ...[[dd, 'Días'], [h, 'Horas'], [m, 'Min'], [x, 'Seg']].map(([v, l]) => el('div', {}, el('b', {}, String(v).padStart(2, '0')), el('span', {}, l)))); };
-  const clockBox = el('div'), clockLbl = el('div', { class: 'evlbl' }), fabT = el('small');
+  const cells = [['Días'], ['Horas'], ['Min'], ['Seg']].map(([l]) => { const b = el('b', {}, '00'); return { b, node: el('div', {}, b, el('span', {}, l)) }; });
+  const clock = el('div', { class: 'evclock' }, ...cells.map(c => c.node)), clockLbl = el('div', { class: 'evlbl' }), endedMsg = el('div', { class: 'evended hidden' }, '🏁 ¡Evento finalizado! Estos son los ganadores. Gracias a todos por participar.'), fabT = el('small');
   const tick = () => {
-    const now = Date.now() - skew, st = now < start ? 'soon' : now < end ? 'live' : 'ended';
-    clockLbl.textContent = st === 'soon' ? '⏳ Empieza en' : st === 'live' ? '🔥 Termina en' : '🏁 Evento finalizado';
-    clockBox.replaceChildren(st === 'ended' ? el('div', { class: 'mut' }, 'Estos son los ganadores. ¡Gracias a todos por participar!') : left((st === 'soon' ? start : end) - now));
-    const ms = Math.max(0, (st === 'soon' ? start : end) - now), dd = Math.floor(ms / 864e5), hh = Math.floor(ms % 864e5 / 36e5);
-    fabT.textContent = st === 'ended' ? 'Final' : `${dd}d ${hh}h`;
+    const now = Date.now() - skew, st = now < start ? 'soon' : now < end ? 'live' : 'ended', ms = Math.max(0, (st === 'soon' ? start : end) - now), s = Math.floor(ms / 1000);
+    clockLbl.textContent = st === 'soon' ? '⏳ EMPIEZA EN' : st === 'live' ? '🔥 TERMINA EN' : '';
+    clock.classList.toggle('hidden', st === 'ended'); endedMsg.classList.toggle('hidden', st !== 'ended'); clockLbl.classList.toggle('hidden', st === 'ended');
+    [Math.floor(s / 86400), Math.floor(s % 86400 / 3600), Math.floor(s % 3600 / 60), s % 60].forEach((v, i) => { const t = String(v).padStart(2, '0'); if (cells[i].b.textContent !== t) { cells[i].b.textContent = t; cells[i].b.classList.remove('tk'); void cells[i].b.offsetWidth; cells[i].b.classList.add('tk'); } });
+    fabT.textContent = st === 'ended' ? 'Final' : `${Math.floor(ms / 864e5)}d ${Math.floor(ms % 864e5 / 36e5)}h`;
   };
-  const medal = ['🥇', '🥈', '🥉'];
-  const rows = d.rows.length ? d.rows.map(r => el('div', { class: 'evrow' + (r.pos <= 3 ? ' top' + r.pos : '') + (r.me ? ' me' : '') },
-      el('span', { class: 'evpos' }, r.pos <= 3 ? medal[r.pos - 1] : '#' + r.pos), el('span', { class: 'evname' }, r.name + (r.me ? ' (tú)' : '')),
-      el('b', {}, String(r.count)), r.pos <= 3 ? el('em', {}, d.prizes[r.pos - 1].replace(/^\S+\s/, '')) : null))
-    : [el('div', { class: 'mut', style: 'text-align:center;padding:10px' }, d.state === 'soon' ? 'La tabla se llena cuando empiece el evento.' : 'Todavía nadie tiene recargas completadas. ¡Sé el primero!')];
+  const medal = ['🥇', '🥈', '🥉'], R = d.rows, lead = R.length ? R[0].count : 0;
+  const ini = n => String(n).replace(/[^A-Za-zÀ-ÿ0-9]/g, '').charAt(0).toUpperCase() || '?';
+  const podium = R.length ? el('div', { class: 'evpod' }, ...[1, 0, 2].map(i => {
+    const r = R[i]; if (!r) return el('div', { class: 'evstep empty p' + (i + 1) }, el('div', { class: 'evav' }, '?'), el('div', { class: 'evpn' }, '—'), el('div', { class: 'evblock' }, el('span', {}, String(i + 1))));
+    return el('div', { class: 'evstep p' + r.pos + (r.me ? ' me' : '') },
+      r.pos === 1 ? el('div', { class: 'evcrown' }, '👑') : null,
+      el('div', { class: 'evav' }, ini(r.name), el('i', {}, medal[r.pos - 1])),
+      el('div', { class: 'evpn', title: r.name }, r.name + (r.me ? ' (tú)' : '')),
+      el('div', { class: 'evpc' }, el('b', {}, String(r.count)), ' recargas'),
+      el('div', { class: 'evblock' }, el('span', {}, String(r.pos))));
+  })) : el('div', { class: 'evempty' }, d.state === 'soon' ? '🏁 La tabla se llena cuando empiece el evento.' : '⚡ Todavía nadie tiene recargas completadas. ¡Sé el primero!');
+  const rest = R.slice(3).map(r => el('div', { class: 'evrow' + (r.me ? ' me' : '') },
+    el('span', { class: 'evrk' }, String(r.pos)), el('div', { class: 'evmid' }, el('span', { class: 'evname' }, r.name + (r.me ? ' (tú)' : '')),
+      el('div', { class: 'evbar' }, el('i', { style: `width:${lead ? Math.max(6, Math.round(r.count / lead * 100)) : 0}%` }))),
+    el('b', {}, String(r.count))));
+  let mineBox = null;
+  if (!staff) {
+    const cut = R.length >= d.top ? R[d.top - 1].count : 0;
+    mineBox = d.me ? (d.me.pos <= d.top
+      ? el('div', { class: 'evme in' }, el('span', { class: 'evmepos' }, '#' + d.me.pos), el('div', {}, el('b', {}, d.me.pos <= 3 ? `¡Vas ${['1ro', '2do', '3ro'][d.me.pos - 1]}! ${medal[d.me.pos - 1]}` : `¡Estás en el Top ${d.top}! 🔥`), el('small', {}, `${d.me.count} recarga${d.me.count === 1 ? '' : 's'} completada${d.me.count === 1 ? '' : 's'}` + (d.me.pos > 1 && R[d.me.pos - 2] ? ` · te faltan ${R[d.me.pos - 2].count - d.me.count + 1} para subir` : ''))))
+      : el('div', { class: 'evme out' }, el('span', { class: 'evmepos' }, '#' + d.me.pos), el('div', {}, el('b', {}, `Vas en el lugar ${d.me.pos} con ${d.me.count} recarga${d.me.count === 1 ? '' : 's'}`), el('small', {}, `Te faltan ${Math.max(1, cut - d.me.count + 1)} para entrar al Top ${d.top}. ¡Tú puedes! 💪`))))
+      : el('div', { class: 'evme out' }, el('span', { class: 'evmepos' }, '—'), el('div', {}, el('b', {}, 'Aún no tienes recargas en el evento'), el('small', {}, '¡Deposita, vende y gana! Cada recarga completada suma.')));
+  }
   const panel = el('div', { id: 'evpanel', class: 'evpanel hidden', role: 'dialog', 'aria-label': d.name },
-    el('div', { class: 'evhead' }, el('div', {}, el('div', { class: 'evtitle' }, '🏆 ' + d.name), el('div', { class: 'evdesc' }, d.desc)),
-      el('button', { class: 'evx', 'aria-label': 'Cerrar', onclick: () => panel.classList.add('hidden') }, '✕')),
-    clockLbl, clockBox,
-    el('div', { class: 'evprizes' }, ...d.prizes.map(p => el('span', {}, p))),
-    el('div', { class: 'evlist' }, el('div', { class: 'evrow evth' }, el('span', {}, '#'), el('span', {}, 'Revendedor'), el('span', {}, 'Recargas')), ...rows),
-    me.role === 'reseller' ? el('div', { class: 'evme' }, d.me ? `Vas en el lugar #${d.me.pos} con ${d.me.count} recarga${d.me.count === 1 ? '' : 's'}.` : 'Aún no tienes recargas en el evento. ¡Deposita, vende y gana!') : null,
-    el('div', { class: 'mut evnote' }, 'Solo cuentan las recargas completadas. Las de tus asistentes suman para ti. Hora de Cuba.'));
+    el('button', { class: 'evx', 'aria-label': 'Cerrar', onclick: () => panel.classList.add('hidden') }, '✕'),
+    el('div', { class: 'evhero' }, el('div', { class: 'evrays' }), el('div', { class: 'evtrophy' }, '🏆'), ...['✦', '✧', '✦', '✧', '✦'].map((x, i) => el('span', { class: 'evspark s' + i }, x)),
+      el('div', { class: 'evtitle' }, d.name), el('div', { class: 'evdesc' }, d.desc)),
+    clockLbl, clock, endedMsg,
+    el('div', { class: 'evprizes' }, ...d.prizes.map((p, i) => el('div', { class: 'evpz z' + (i + 1) }, el('span', {}, medal[i] || `#${i + 1}`), el('b', {}, p), el('small', {}, (['1er', '2do', '3er', '4to', '5to'][i] || (i + 1) + '°') + ' lugar')))),
+    mineBox,
+    el('div', { class: 'evsec' }, `🏅 TOP ${staff ? '' : d.top}`.trim() + (staff ? ` · ${d.total} participante${d.total === 1 ? '' : 's'} (ves los usuarios reales)` : '')),
+    podium, rest.length ? el('div', { class: 'evlist' }, ...rest) : null,
+    el('div', { class: 'evnote' }, 'Solo cuentan las recargas completadas. Las de tus asistentes suman para ti. Empate: gana quien llegó primero. Hora de Cuba.'));
   const fab = el('button', { id: 'evfab', class: 'evfab', 'aria-label': 'Ver tabla del torneo', onclick: () => panel.classList.toggle('hidden') }, el('span', {}, '🏆'), fabT);
   document.body.append(panel, fab);
   tick(); evTimer = setInterval(tick, 1000);
@@ -1194,6 +1214,34 @@ async function adminView() {
           el('div', { class: 'row' }, mode),
           el('div', { class: 'acts' }, act('Guardar', () => api('POST', '/api/admin/settings', { registration: mode.value }), '')));
       })(),
+      OWN ? (() => {
+        const bx = el('div', {}, el('div', { class: 'mut' }, 'Cargando…'));
+        api('GET', '/api/admin/event').then(e => {
+          const on = el('input', { type: 'checkbox', checked: e.on ? '' : null }); if (!e.on) on.checked = false;
+          const name = el('input', { value: e.name, maxlength: '60', 'aria-label': 'Nombre' }), desc = el('textarea', { rows: '3', maxlength: '300', 'aria-label': 'Descripción' }, e.desc);
+          const st = el('input', { type: 'datetime-local', value: e.start, 'aria-label': 'Inicio' }), en = el('input', { type: 'datetime-local', value: e.end, 'aria-label': 'Fin' });
+          const pz = [0, 1, 2, 3, 4].map(i => el('input', { value: e.prizes[i] || '', placeholder: i < 3 ? ['Ej: 10 USDT', 'Ej: 5 USDT', 'Ej: 3 USDT'][i] : '(opcional)', maxlength: '40', 'aria-label': `Premio ${i + 1}` }));
+          const top = el('input', { type: 'number', min: '3', max: '50', value: String(e.top), 'aria-label': 'Top' }), after = el('input', { type: 'number', min: '0', max: '60', value: String(e.after_days), 'aria-label': 'Días después' });
+          const m = el('div');
+          bx.replaceChildren(
+            el('label', { class: 'chk' }, on, ' Evento activo (se muestra a todos los revendedores)'),
+            el('label', { class: 'fld' }, 'Nombre del evento', name), el('label', { class: 'fld' }, 'Descripción', desc),
+            el('div', { class: 'row' }, el('label', { class: 'fld' }, 'Empieza (hora Cuba)', st), el('label', { class: 'fld' }, 'Termina (hora Cuba)', en)),
+            el('div', { class: 'mut', style: 'margin:8px 0 4px' }, 'Premios por lugar (deja vacíos los que no uses):'),
+            ...pz.map((x, i) => el('label', { class: 'fld' }, `${['🥇', '🥈', '🥉'][i] || '🏅'} ${['1er', '2do', '3er', '4to', '5to'][i]} lugar`, x)),
+            el('div', { class: 'row' }, el('label', { class: 'fld' }, 'Cuántos salen en la tabla', top), el('label', { class: 'fld' }, 'Días que se ve la tabla al terminar', after)),
+            m, el('div', { class: 'acts' }, el('button', { onclick: async ev => {
+              ev.target.disabled = true;
+              try {
+                await api('POST', '/api/admin/event', { on: on.checked, name: name.value, desc: desc.value, start: st.value, end: en.value, prizes: pz.map(x => x.value.trim()).filter(Boolean), top: top.value, after_days: after.value });
+                msg(m, '✔ Evento guardado. Los revendedores lo verán así al entrar.', 'ok'); eventWidget(ME);
+              } catch (err) { msg(m, err.message, 'err'); }
+              ev.target.disabled = false;
+            } }, 'Guardar evento'), el('button', { class: 'sec', onclick: () => { const p = document.getElementById('evpanel'); if (p) p.classList.remove('hidden'); else msg(m, 'El evento no está visible ahora (apagado o ya pasó).', 'err'); } }, '👀 Ver tabla')),
+            el('div', { class: 'mut', style: 'margin-top:8px' }, 'Los premios no se pagan solos: al terminar, págalos en Revendedores → Agregar saldo. Cambiar las fechas recalcula la tabla.'));
+        }).catch(err => msg(bx, err.message, 'err'));
+        return card('🏆 Evento / Torneo', bx);
+      })() : null,
       (() => {
         const w = el('input', { type: 'url', inputmode: 'url', placeholder: 'https://wa.me/53XXXXXXXX o https://whatsapp.com/channel/…', value: st.settings.whatsapp_url || '', 'aria-label': 'Enlace de WhatsApp' });
         return card('Botón de WhatsApp', el('div', { class: 'mut', style: 'margin-bottom:8px' }, 'Sale como un botón flotante en toda la web (también en la pantalla de entrada). Pon el enlace de tu canal, grupo o número. Déjalo vacío para quitarlo.'), w,

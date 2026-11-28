@@ -528,32 +528,68 @@ body:has(#cartbar) .wafab{bottom:96px}
 .modal~.wafab,body:has(.modal) .wafab{display:none}
 @media (max-width:520px){.wafab{right:10px;bottom:14px;padding:7px}.wafab .wat{display:none}.wafab img,.wafab .waic{width:34px;height:34px}body:has(#cartbar) .wafab{bottom:88px}.scell b{font-size:1.35rem}}
 /* ===== Torneo Furia de Recargas ===== */
-.evfab{position:fixed;right:12px;bottom:84px;z-index:61;display:flex;flex-direction:column;align-items:center;gap:0;padding:7px 8px!important;min-height:0!important;border-radius:16px!important;background:linear-gradient(160deg,#ff8a1f,#e11d48)!important;color:#fff!important;border:1.5px solid #fde68a!important;box-shadow:0 6px 20px -4px #ff5a1faa;animation:evp 2.4s ease-in-out infinite}
-.evfab span{font-size:1.45rem;line-height:1}.evfab small{font-size:.62rem;font-weight:800;white-space:nowrap}
-@keyframes evp{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
-.evpanel{position:fixed;right:10px;top:96px;z-index:62;width:min(370px,calc(100vw - 20px));max-height:calc(100dvh - 116px);overflow:auto;padding:14px;border-radius:20px;color:#fff;
-background:linear-gradient(180deg,#1d0d2e,#0b0716) padding-box,linear-gradient(140deg,#ff8a1f,#e11d48,#a855f7) border-box;border:2px solid transparent;box-shadow:0 18px 50px -10px #000,0 0 30px -8px #ff5a1f88}
-.evpanel.hidden{display:none}
-.evhead{display:flex;gap:8px;align-items:flex-start}.evhead>div{flex:1;min-width:0}
-.evtitle{font-size:1.2rem;font-weight:900;background:linear-gradient(90deg,#fde68a,#ff8a1f,#ff4d6d);-webkit-background-clip:text;background-clip:text;color:transparent}
-.evdesc{font-size:.8rem;color:#e9d5ff;margin-top:3px}
-.evx{padding:4px 9px!important;min-height:0!important;background:#ffffff1a!important;border:1px solid #ffffff33!important;border-radius:10px!important;color:#fff!important;box-shadow:none!important}
-.evlbl{margin:10px 0 6px;font-size:.82rem;font-weight:800;color:#fdba74}
-.evclock{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
-.evclock>div{display:flex;flex-direction:column;align-items:center;padding:7px 2px;border-radius:12px;background:#ffffff0f;border:1px solid #ff8a1f66}
-.evclock b{font-size:1.35rem;font-variant-numeric:tabular-nums}.evclock span{font-size:.62rem;color:#d4d4d8}
-.evprizes{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.evprizes span{flex:1;min-width:0;text-align:center;font-size:.78rem;font-weight:800;padding:6px 4px;border-radius:10px;background:#f5b5001f;border:1px solid #f5b50077;color:#fde68a;white-space:nowrap}
-.evlist{display:flex;flex-direction:column;gap:5px}
-.evrow{display:grid;grid-template-columns:36px minmax(0,1fr) auto auto;align-items:center;gap:8px;padding:8px 10px;border-radius:12px;background:#ffffff0a;font-size:.86rem}
-.evrow .evname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.evrow b{font-size:1rem}.evrow em{font-style:normal;font-size:.7rem;font-weight:800;color:#86efac}
-.evrow .evpos{font-size:1.05rem;text-align:center}
-.evth{background:none;font-size:.7rem;color:#a1a1aa;padding:2px 10px;grid-template-columns:36px minmax(0,1fr) auto}
-.evrow.top1{background:linear-gradient(90deg,#f5b50033,#ffffff08);border:1px solid #f5b50088}.evrow.top2{background:linear-gradient(90deg,#cbd5e133,#ffffff08);border:1px solid #cbd5e177}.evrow.top3{background:linear-gradient(90deg,#d9773333,#ffffff08);border:1px solid #d9773377}
-.evrow.me{outline:2px solid #a855f7}
-.evme{margin-top:10px;padding:9px 10px;border-radius:12px;background:#a855f722;border:1px solid #a855f766;font-size:.84rem;font-weight:700}
-.evnote{font-size:.7rem!important;margin-top:8px}
+.evfab{position:fixed;right:12px;bottom:84px;z-index:61;display:flex;flex-direction:column;align-items:center;gap:0;padding:7px 8px!important;min-height:0!important;border-radius:16px!important;background:linear-gradient(160deg,#ffb020,#ff5a1f 55%,#e11d48)!important;color:#fff!important;border:1.5px solid #fde68a!important;box-shadow:0 6px 20px -4px #ff5a1faa,0 0 0 0 #ffb02088;animation:evp 2.4s ease-in-out infinite}
+.evfab span{font-size:1.45rem;line-height:1;filter:drop-shadow(0 2px 3px #0008)}.evfab small{font-size:.62rem;font-weight:800;white-space:nowrap}
+@keyframes evp{0%,100%{transform:scale(1);box-shadow:0 6px 20px -4px #ff5a1faa,0 0 0 0 #ffb02088}50%{transform:scale(1.07);box-shadow:0 6px 20px -4px #ff5a1faa,0 0 0 10px #ffb02000}}
 body:has(#cartbar) .evfab{bottom:160px}
-@media (max-width:520px){.evfab{bottom:70px;right:9px}body:has(#cartbar) .evfab{bottom:144px}.evpanel{top:78px;right:6px;width:calc(100vw - 12px);max-height:calc(100dvh - 92px)}}
+.evpanel{position:fixed;right:10px;top:84px;z-index:62;width:min(400px,calc(100vw - 20px));max-height:calc(100dvh - 100px);overflow:auto;padding:16px 14px 14px;border-radius:24px;color:#fff;
+background:radial-gradient(120% 60% at 50% 0%,#5b1d0b 0%,#2a0f2e 45%,#0b0716 100%) padding-box,linear-gradient(140deg,#fde68a,#ff8a1f,#e11d48,#a855f7,#fde68a) border-box;background-size:auto,300% 300%;border:2px solid transparent;
+box-shadow:0 24px 60px -12px #000,0 0 40px -10px #ff6a1f99;animation:evborder 6s linear infinite,evin .35s ease-out}
+@keyframes evborder{to{background-position:0 0,300% 0}}@keyframes evin{from{opacity:0;transform:translateY(-10px) scale(.97)}}
+.evpanel.hidden,.evpanel .hidden{display:none!important}
+.evx{position:absolute;top:10px;right:10px;z-index:3;padding:4px 10px!important;min-height:0!important;background:#0006!important;border:1px solid #ffffff40!important;border-radius:10px!important;color:#fff!important;box-shadow:none!important}
+.evhero{position:relative;text-align:center;padding:6px 4px 2px;overflow:hidden}
+.evrays{position:absolute;left:50%;top:38px;width:220px;height:220px;margin:-110px 0 0 -110px;border-radius:50%;background:repeating-conic-gradient(#ffd36a33 0 10deg,transparent 10deg 24deg);animation:evspin 14s linear infinite;mask:radial-gradient(circle,#000 20%,transparent 70%);-webkit-mask:radial-gradient(circle,#000 20%,transparent 70%)}
+@keyframes evspin{to{transform:rotate(360deg)}}
+.evtrophy{position:relative;font-size:3.6rem;line-height:1;filter:drop-shadow(0 0 14px #ffc94d) drop-shadow(0 6px 6px #0009);animation:evfloat 3s ease-in-out infinite}
+@keyframes evfloat{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-6px) rotate(4deg)}}
+.evspark{position:absolute;color:#ffe08a;font-size:.9rem;animation:evtw 2s ease-in-out infinite;text-shadow:0 0 6px #ffd36a}
+.evspark.s0{left:24%;top:10px}.evspark.s1{right:24%;top:18px;animation-delay:.4s}.evspark.s2{left:32%;top:56px;animation-delay:.8s;font-size:.7rem}.evspark.s3{right:31%;top:62px;animation-delay:1.2s;font-size:.7rem}.evspark.s4{left:50%;top:-2px;animation-delay:1.6s;font-size:.75rem}
+@keyframes evtw{0%,100%{opacity:.15;transform:scale(.6)}50%{opacity:1;transform:scale(1.2)}}
+.evtitle{position:relative;margin-top:6px;font-size:1.55rem;font-weight:900;letter-spacing:.5px;text-transform:uppercase;background:linear-gradient(90deg,#fff3c4,#ffb020,#ff4d6d,#ffb020,#fff3c4);background-size:200% auto;-webkit-background-clip:text;background-clip:text;color:transparent;animation:evshine 3s linear infinite;filter:drop-shadow(0 2px 0 #0008)}
+@keyframes evshine{to{background-position:200% center}}
+.evdesc{position:relative;font-size:.8rem;color:#f3e8ff;margin:4px 6px 0;line-height:1.35}
+.evlbl{margin:12px 0 6px;text-align:center;font-size:.72rem;letter-spacing:2px;font-weight:900;color:#fdba74}
+.evclock{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.evclock>div{display:flex;flex-direction:column;align-items:center;padding:8px 2px 6px;border-radius:14px;background:linear-gradient(180deg,#ffffff14,#ffffff05);border:1px solid #ff8a1f77;box-shadow:inset 0 -10px 18px -12px #ff5a1f}
+.evclock b{font-size:1.55rem;font-weight:900;font-variant-numeric:tabular-nums;text-shadow:0 0 10px #ff8a1f88}.evclock b.tk{animation:evtk .35s ease-out}.evclock span{font-size:.6rem;color:#d4d4d8;text-transform:uppercase;letter-spacing:1px}
+@keyframes evtk{from{transform:translateY(-4px);opacity:.4}}
+.evended{margin-top:12px;padding:10px;text-align:center;border-radius:14px;background:#22c55e22;border:1px solid #22c55e77;font-weight:800;font-size:.85rem}
+.evprizes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:12px 0}
+.evpz{display:flex;flex-direction:column;align-items:center;padding:8px 4px;border-radius:14px;text-align:center;border:1px solid}
+.evpz span{font-size:1.4rem;line-height:1}.evpz b{font-size:.92rem;margin-top:3px;overflow-wrap:anywhere}.evpz small{font-size:.6rem;opacity:.75}
+.evpz.z1{background:linear-gradient(180deg,#f5b50040,#f5b5000d);border-color:#f5b500aa;color:#fde68a}.evpz.z2{background:linear-gradient(180deg,#cbd5e133,#cbd5e10a);border-color:#cbd5e199;color:#e2e8f0}.evpz.z3{background:linear-gradient(180deg,#d9773333,#d977330a);border-color:#d97733aa;color:#fdba74}
+.evpz:not(.z1):not(.z2):not(.z3){background:#ffffff0d;border-color:#ffffff33}
+.evme{display:flex;align-items:center;gap:10px;margin:4px 0 12px;padding:10px 12px;border-radius:16px;font-size:.84rem}
+.evme b{display:block;font-size:.92rem}.evme small{display:block;font-size:.74rem;opacity:.85;margin-top:1px}
+.evme.in{background:linear-gradient(90deg,#22c55e33,#22c55e0a);border:1.5px solid #22c55e99}.evme.out{background:linear-gradient(90deg,#a855f733,#a855f70a);border:1.5px solid #a855f799}
+.evmepos{flex:none;min-width:46px;height:46px;padding:0 6px;border-radius:14px;display:grid;place-items:center;font-size:1.1rem;font-weight:900;background:#0006;border:1px solid #ffffff40}
+.evsec{margin:4px 0 8px;font-size:.72rem;letter-spacing:2px;font-weight:900;color:#fde68a;text-align:center}
+.evpod{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;gap:6px;margin-bottom:8px}
+.evstep{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;min-width:0}
+.evav{position:relative;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font-size:1.3rem;font-weight:900;color:#fff;border:3px solid;box-shadow:0 0 16px -2px}
+.evav i{position:absolute;right:-8px;bottom:-6px;font-style:normal;font-size:1.15rem}
+.evstep.p1 .evav{width:66px;height:66px;font-size:1.6rem;background:linear-gradient(160deg,#ffcf4d,#c27c00);border-color:#fde68a;box-shadow:0 0 22px #f5b500aa;animation:evglow 2s ease-in-out infinite}
+.evstep.p2 .evav{background:linear-gradient(160deg,#e2e8f0,#64748b);border-color:#f1f5f9;color:#1e293b}.evstep.p3 .evav{background:linear-gradient(160deg,#f6a36b,#9a4a16);border-color:#fdba74}
+@keyframes evglow{50%{box-shadow:0 0 34px #f5b500}}
+.evcrown{font-size:1.5rem;line-height:1;margin-bottom:-6px;animation:evfloat 2.6s ease-in-out infinite;filter:drop-shadow(0 0 6px #ffd36a)}
+.evpn{margin-top:6px;font-size:.78rem;font-weight:800;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.evpc{font-size:.68rem;color:#e4e4e7}.evpc b{font-size:.95rem;color:#fff}
+.evblock{width:100%;margin-top:6px;border-radius:12px 12px 4px 4px;display:grid;place-items:center;font-weight:900;color:#0008;font-size:1.4rem}
+.evstep.p1 .evblock{height:78px;background:linear-gradient(180deg,#ffd75e,#b97300);box-shadow:inset 0 2px 0 #fff8,0 0 20px -4px #f5b500}
+.evstep.p2 .evblock{height:56px;background:linear-gradient(180deg,#e2e8f0,#7c8aa0);box-shadow:inset 0 2px 0 #fff8}
+.evstep.p3 .evblock{height:42px;background:linear-gradient(180deg,#f6a36b,#a3521c);box-shadow:inset 0 2px 0 #fff6}
+.evstep.empty{opacity:.35}.evstep.me .evpn{color:#d8b4fe}
+.evempty{padding:16px 10px;text-align:center;border-radius:14px;background:#ffffff0a;border:1px dashed #ffffff33;font-size:.86rem}
+.evlist{display:flex;flex-direction:column;gap:5px}
+.evrow{display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:#ffffff0a;border:1px solid #ffffff14;font-size:.85rem;animation:evin .3s ease-out both}
+.evrk{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;font-weight:900;font-size:.82rem;background:#ffffff14}
+.evmid{min-width:0}.evname{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
+.evbar{height:5px;border-radius:9px;background:#ffffff14;margin-top:4px;overflow:hidden}.evbar i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#a855f7,#ff8a1f)}
+.evrow b{font-size:1rem}.evrow.me{border-color:#a855f7;background:#a855f722}
+.evnote{font-size:.68rem;color:#a1a1aa;margin-top:10px;text-align:center}
+@media (max-width:520px){.evfab{bottom:70px;right:9px}body:has(#cartbar) .evfab{bottom:144px}.evpanel{top:70px;right:6px;width:calc(100vw - 12px);max-height:calc(100dvh - 82px)}}
+@media (prefers-reduced-motion:reduce){.evpanel,.evpanel *,.evfab{animation:none!important}}
 /* ===== Buscador de revendedor ===== */
 .picker{display:flex;flex-direction:column;gap:8px;margin-top:6px}
 .pkchosen{display:flex;align-items:center;gap:8px;justify-content:space-between;padding:9px 12px;border-radius:14px;background:#ffffff0d;border:1px solid #a855f766;font-size:.88rem;overflow-wrap:anywhere}
