@@ -736,7 +736,7 @@ route('GET', '/api/ledger.csv', 'reseller', async (req, res, u) => sendCsv(res, 
 const assistantOf = async (u, id) => (u.parent_id ? null : C.users.findOne({ _id: Number(id), parent_id: u.id, role: 'reseller' }));
 route('GET', '/api/assistants', 'reseller', async (req, res, u) => {
   if (u.parent_id) return send(res, 200, []);
-  const list = await C.users.find({ parent_id: u.id, role: 'reseller' }).sort({ _id: 1 }).toArray(), P0 = periodStarts();
+  const list = await C.users.find({ parent_id: u.id, role: 'reseller' }, { projection: { store_logo: 0 } }).sort({ _id: 1 }).toArray(), P0 = periodStarts();
   const out = [];
   for (const a of list) {
     const os = await C.orders.find({ user_id: a._id, status: 'completed', created_at: { $gte: P0.today } }).toArray(), t = { count: 0, usdt: 0, transfer: 0, mobile: 0 };
@@ -813,7 +813,7 @@ let eventCache = { t: 0, key: '', rows: null };
 async function eventRows(E) {
   const key = E.start.getTime() + '-' + E.end.getTime();
   if (eventCache.rows && eventCache.key === key && Date.now() - eventCache.t < 30e3) return eventCache.rows;
-  const users = await C.users.find({ role: 'reseller' }).toArray(), byId = new Map(users.map(u => [u._id, u]));
+  const users = await C.users.find({ role: 'reseller' }, { projection: { store_logo: 0 } }).toArray(), byId = new Map(users.map(u => [u._id, u]));
   const os = await C.orders.find({ status: 'completed', created_at: { $gte: E.start, $lt: E.end } }).toArray();
   const agg = new Map();
   for (const o of os) {
@@ -891,7 +891,7 @@ route('GET', '/api/stats', 'reseller', async (req, res, u) => {
   const mine = await salesOf([u.id]);
   let team = null;
   if (!u.parent_id) {
-    const as = await C.users.find({ parent_id: u.id, role: 'reseller' }).toArray();
+    const as = await C.users.find({ parent_id: u.id, role: 'reseller' }, { projection: { store_logo: 0 } }).toArray();
     if (as.length) team = { sales: await salesOf(as.map(a => a._id)), count: as.length };
   }
   send(res, 200, { mine, team, since: d && d.created_at ? fmt(d.created_at) : null });
@@ -899,7 +899,7 @@ route('GET', '/api/stats', 'reseller', async (req, res, u) => {
 
 // --- Admin ---
 route('GET', '/api/admin/users', 'staff', async (req, res) =>
-  { const all = await C.users.find({ role: 'reseller' }).sort({ _id: -1 }).toArray(), nm = new Map(all.map(x => [x._id, x.username])), kids = new Map();
+  { const all = await C.users.find({ role: 'reseller' }, { projection: { store_logo: 0 } }).sort({ _id: -1 }).toArray(), nm = new Map(all.map(x => [x._id, x.username])), kids = new Map();
   for (const x of all) if (x.parent_id) kids.set(x.parent_id, (kids.get(x.parent_id) || 0) + 1);
   return send(res, 200, all
     .map(u => ({ id: u._id, parent_id: u.parent_id || null, parent: u.parent_id ? nm.get(u.parent_id) || '#' + u.parent_id : null, assistants: kids.get(u._id) || 0, bal_locked: !!u.bal_locked, username: u.username, balance: (u.balance_cents || 0) / 100, balances: balancesOf(u), markup_pct: u.markup_pct, markup_manual: !!u.markup_manual, deposit_block: !!u.deposit_block, trust_wallets: !!u.trust_wallets, min_margin: (u.min_margin_cents || 0) / 100, telegram: !!u.telegram_chat_id, active: u.active, pending: !!u.pending_approval, self_registered: !!u.self_registered, created_at: fmt(u.created_at) }))); });
@@ -1020,7 +1020,7 @@ route('GET', '/api/admin/orders', 'staff', async (req, res, _u) => {
   if (ST[sp.get('status')]) f.status = { $in: ST[sp.get('status')] };
   const dr = dateRange(sp.get('from'), sp.get('to')); if (dr) f.created_at = dr;
   let os = await C.orders.find(f).sort({ _id: -1 }).limit(q ? 3000 : limit).toArray();
-  const us = new Map((await C.users.find({ _id: { $in: [...new Set(os.map(o => o.user_id))] } }).toArray()).map(u => [u._id, u.username]));
+  const us = new Map((await C.users.find({ _id: { $in: [...new Set(os.map(o => o.user_id))] } }, { projection: { store_logo: 0 } }).toArray()).map(u => [u._id, u.username]));
   if (q) os = os.filter(o => [o._id, '#' + o._id, us.get(o.user_id), o.product_name, o.target, o.reference_code].map(x => x ?? '').join(' ').toLowerCase().includes(q)).slice(0, limit);
   send(res, 200, os.map(o => {
     const price = (o.price_usdt_cents ?? o.price_cents) / 100; // equivalente USDT (para la ganancia)
@@ -1231,7 +1231,7 @@ async function depositSpamCheck(u, req) {
   if (process.env.TRUST_PROXY === 'true') { // solo se mira la conexión si Render nos da la IP real (si no, todos parecerían la misma)
     const ip = A.clientIp(req);
     if (ip) {
-      const bad = await C.topup_requests.find({ ip, status: 'rejected', created_at: { $gte: since } }).toArray(), cache = new Map();
+      const bad = await C.topup_requests.find({ ip, status: 'rejected', created_at: { $gte: since } }, { projection: { image: 0 } }).toArray(), cache = new Map();
       let n = 0;
       for (const r of bad) { if (!cache.has(r.user_id)) cache.set(r.user_id, await unproven(r.user_id)); if (cache.get(r.user_id)) n++; }
       if (n >= 6) return 'Demasiadas solicitudes rechazadas desde tu conexión. Intenta más tarde o escríbele al administrador.';
@@ -1265,7 +1265,7 @@ route('POST', '/api/topup-requests', 'reseller', async (req, res, u, b) => {
     const maxWait = (await unproven(u.id)) ? 1 : 2;
     if (await C.topup_requests.countDocuments({ user_id: u.id, status: 'pending', method: 'usdt', expect_e4: { $exists: true } }) >= maxWait) return send(res, 429, { error: maxWait === 1 ? 'Ya tienes un pago esperando. Envía ese monto o espera a que venza (24 h).' : 'Ya tienes 2 pagos esperando. Envía alguno de esos montos o espera a que venzan (24 h).' });
     let start = null; try { start = await BSC.blockNumber(); } catch {}
-    const taken = new Set((await C.topup_requests.find({ method: 'usdt', status: 'pending', expect_e4: { $exists: true } }).toArray()).map(x => x.expect_e4));
+    const taken = new Set((await C.topup_requests.find({ method: 'usdt', status: 'pending', expect_e4: { $exists: true } }, { projection: { image: 0 } }).toArray()).map(x => x.expect_e4));
     // Se le suma al monto una pequeña cantidad única en centavos (ej. 5 → 5.08). Se abona TODO lo que envía (5.08).
     const free = Array.from({ length: 99 }, (_, i) => i + 1).filter(t => !taken.has((cents + t) * 100));
     const near = free.filter(t => t <= 20), pool = near.length ? near : free;
@@ -1282,7 +1282,7 @@ route('POST', '/api/topup-requests', 'reseller', async (req, res, u, b) => {
   const doc = { _id: id, user_id: u.id, method,
     amount_cents: method === 'usdt' ? cents : b._cup_cents,
     amount_cup: method !== 'usdt' ? b._cup_cents : null,
-    note: String(b.note || '').slice(0, 300), image: img, status: 'pending', admin_note: null,
+    note: String(b.note || '').slice(0, 300), image: img, has_image: img ? 1 : 0, status: 'pending', admin_note: null,
     approved_cents: null, created_at: now(), decided_at: null, chain: null, ip: A.clientIp(req),
     verify: method !== 'usdt' ? 'manual' : (hash ? (BSC.enabled() ? 'wait' : 'manual') : 'manual'),
     verify_msg: method !== 'usdt' ? null : (hash && !BSC.enabled() ? 'Verificación automática no configurada' : null) };
@@ -1359,7 +1359,7 @@ async function scanDeposits() {
   try {
     const st = await getSettings(), head = await BSC.blockNumber(), safe = head - BSC.minConf + 1;
     const cur = await kvGet('bsc_scan_block');
-    for (const x of await C.topup_requests.find({ status: 'pending', expect_e4: { $exists: true } }).toArray()) // pagos con monto exacto que vencieron
+    for (const x of await C.topup_requests.find({ status: 'pending', expect_e4: { $exists: true } }, { projection: { image: 0 } }).toArray()) // pagos con monto exacto que vencieron
       if (x.expires_at && x.expires_at < new Date()) await C.topup_requests.updateOne({ _id: x._id, status: 'pending' }, { $set: { status: 'rejected', admin_note: 'Venció: no llegó el pago en 24 h', decided_at: now() } });
     if (!cur) { await kvSet('bsc_scan_block', safe); return; } // primera vez: se parte desde ahora
     let from = Number(cur.value) + 1;
@@ -1412,14 +1412,14 @@ async function creditScanned(t) {
 }
 async function recheckDeposits() {
   if (!BSC.enabled()) return;
-  for (const t of await C.topup_requests.find({ status: 'pending', verify: 'wait' }).sort({ _id: 1 }).limit(10).toArray()) await verifyDeposit(t._id);
+  for (const t of await C.topup_requests.find({ status: 'pending', verify: 'wait' }, { projection: { image: 0 } }).sort({ _id: 1 }).limit(10).toArray()) await verifyDeposit(t._id);
 }
 
 const trOut = (r, admin) => ({ id: r._id, method: r.method || 'usdt', currency: curOf(r.method), // montos en la moneda del método (USDT o CUP)
   amount: r.method && r.method !== 'usdt' ? (r.amount_cup == null ? null : r.amount_cup / 100) : (r.amount_cents == null ? null : r.amount_cents / 100),
   approved: r.approved_cents == null ? null : r.approved_cents / 100,
   amount_cup: r.amount_cup == null ? null : r.amount_cup / 100,
-  note: r.note, status: r.status, admin_note: r.admin_note, has_image: !!r.image, created_at: fmt(r.created_at), decided_at: fmt(r.decided_at),
+  note: r.note, status: r.status, admin_note: r.admin_note, has_image: !!(r.has_image || r.image), created_at: fmt(r.created_at), decided_at: fmt(r.decided_at),
   pay_amount: r.expect_e4 && r.status === 'pending' ? (r.expect_e4 / 1e4).toFixed(2) : null, expires_at: r.expect_e4 && r.status === 'pending' && r.expires_at ? fmt(r.expires_at) : null,
   tx_hash: r.tx_hash || null, verify: r.verify || 'manual', verify_msg: r.verify_msg || null,
   chain_amount: r.chain ? r.chain.cents / 100 : null, chain_from: admin && r.chain ? r.chain.from : undefined });
@@ -1427,8 +1427,8 @@ const trOut = (r, admin) => ({ id: r._id, method: r.method || 'usdt', currency: 
  *  es casi seguro un hash viejo reclamado por otra persona. Solo el dueño. */
 route('GET', '/api/admin/audit-deposits', 'admin', async (req, res) => {
   if (!BSC.enabled()) return send(res, 400, { error: 'Falta configurar USDT_WALLET y BSC_RPC_URL para consultar la blockchain.' });
-  const rs = (await C.topup_requests.find({ method: 'usdt', status: 'approved', tx_hash: { $exists: true } }).sort({ _id: -1 }).limit(300).toArray()).filter(r => r.tx_hash);
-  const us = new Map((await C.users.find({}).toArray()).map(x => [x._id, x])), bt = new Map(), out = [];
+  const rs = (await C.topup_requests.find({ method: 'usdt', status: 'approved', tx_hash: { $exists: true } }, { projection: { image: 0 } }).sort({ _id: -1 }).limit(300).toArray()).filter(r => r.tx_hash);
+  const us = new Map((await C.users.find({}, { projection: { store_logo: 0 } }).toArray()).map(x => [x._id, x])), bt = new Map(), out = [];
   const timeOf = async r => {
     if (r.chain && r.chain.block) { if (!bt.has(r.chain.block)) bt.set(r.chain.block, BSC.blockTime(r.chain.block).catch(() => null)); return bt.get(r.chain.block); }
     const t = await BSC.txTime(r.tx_hash).catch(() => null); return t ? t.at : null;
@@ -1450,15 +1450,15 @@ route('GET', '/api/admin/usdt-unmatched', 'staff', async (req, res) => {
   send(res, 200, l);
 });
 route('GET', '/api/topup-requests', 'reseller', async (req, res, u) =>
-  send(res, 200, (await C.topup_requests.find({ user_id: u.id }).sort({ _id: -1 }).limit(20).toArray()).map(r => trOut(r, false))));
+  send(res, 200, (await C.topup_requests.find({ user_id: u.id }, { projection: { image: 0 } }).sort({ _id: -1 }).limit(20).toArray()).map(r => trOut(r, false))));
 
 route('GET', '/api/admin/topup-requests', 'staff', async (req, res) => {
   const sp = new URL(req.url, 'http://x').searchParams, q = (sp.get('q') || '').trim().toLowerCase();
   const limit = Math.min(Number(sp.get('limit')) || 100, 400), f = {}, method = ['usdt', 'transfer', 'mobile'].includes(sp.get('method')) ? sp.get('method') : '';
   if (['pending', 'approved', 'rejected'].includes(sp.get('status'))) f.status = sp.get('status');
   const dr = dateRange(sp.get('from'), sp.get('to')); if (dr) f.created_at = dr;
-  const us = new Map((await C.users.find({}).toArray()).map(x => [x._id, x.username]));
-  let rs = await C.topup_requests.find(f).sort({ _id: -1 }).limit(q || method ? 3000 : limit).toArray();
+  const us = new Map((await C.users.find({}, { projection: { store_logo: 0 } }).toArray()).map(x => [x._id, x.username]));
+  let rs = await C.topup_requests.find(f, { projection: { image: 0 } }).sort({ _id: -1 }).limit(q || method ? 3000 : limit).toArray();
   if (method) rs = rs.filter(r => (r.method || 'usdt') === method);
   if (q) rs = rs.filter(r => [r._id, '#' + r._id, us.get(r.user_id), r.note, r.tx_hash, r.admin_note].map(x => x ?? '').join(' ').toLowerCase().includes(q));
   rs = rs.slice(0, limit);
@@ -1515,7 +1515,7 @@ route('POST', '/api/admin/topup-decide', 'staff', async (req, res, admin, b) => 
 /** Rechaza de una vez los pagos "esperando" de cuentas que nunca han tenido un pago aprobado (spam), con más de 30 min sin pagar. */
 route('POST', '/api/admin/topup-reject-spam', 'staff', async (req, res, admin) => {
   const old = new Date(Date.now() - 30 * 60e3);
-  const ps = await C.topup_requests.find({ status: 'pending', verify: 'wait', created_at: { $lte: old } }).toArray(), cache = new Map(); let n = 0, users = new Set();
+  const ps = await C.topup_requests.find({ status: 'pending', verify: 'wait', created_at: { $lte: old } }, { projection: { image: 0 } }).toArray(), cache = new Map(); let n = 0, users = new Set();
   for (const t of ps) {
     if (!cache.has(t.user_id)) cache.set(t.user_id, await unproven(t.user_id));
     if (!cache.get(t.user_id)) continue;
@@ -1533,7 +1533,7 @@ route('GET', '/api/admin/report', 'admin', async (req, res) => {
   if (period === 'month') d.setUTCDate(1);
   if (period === 'all') d.setTime(0);
   const rows = await C.orders.find({ status: 'completed', created_at: { $gte: d } }).toArray();
-  const users = new Map((await C.users.find({ role: 'reseller' }).toArray()).map(u => [u._id, u.username]));
+  const users = new Map((await C.users.find({ role: 'reseller' }, { projection: { store_logo: 0 } }).toArray()).map(u => [u._id, u.username]));
   const by = new Map(), prod = new Map();
   let sold = 0, cost = 0;
   for (const o of rows) {
@@ -1607,15 +1607,15 @@ async function envReset2fa() { // salida de emergencia si pierdes el teléfono y
 }
 async function backupObject(strip) {
   const out = { exported_at: new Date().toISOString(), version: 1 };
-  for (const n of ['users', 'ledger', 'products', 'orders', 'topup_requests', 'wallets', 'counters', 'kv', 'audit']) out[n] = await C[n].find({}).toArray();
-  for (const r of out.topup_requests) r.image = r.image ? '(imagen omitida)' : null; // las fotos harían el archivo enorme
+  for (const n of ['users', 'ledger', 'products', 'orders', 'topup_requests', 'wallets', 'counters', 'kv', 'audit']) out[n] = await C[n].find({}, n === 'topup_requests' ? { projection: { image: 0 } } : {}).toArray();
+  for (const r of out.topup_requests) r.image = r.image || r.has_image ? '(imagen omitida)' : null; // las fotos harían el archivo enorme
   // El respaldo que sale por Telegram NO lleva contraseñas ni secretos 2FA (Telegram guarda los archivos en su nube)
   if (strip) for (const u of out.users) for (const k of ['password_hash', 'totp_secret', 'totp_recovery', 'totp_pending', 'tg_link_token']) delete u[k];
   return out;
 }
 async function sendBackup(manual) {
   if (!TG.enabled()) throw new Error('Telegram no está activado (falta TELEGRAM_BOT_TOKEN en Render).');
-  const admins = await C.users.find({ role: 'admin', telegram_chat_id: { $ne: null } }).toArray();
+  const admins = await C.users.find({ role: 'admin', telegram_chat_id: { $ne: null } }, { projection: { store_logo: 0 } }).toArray();
   if (!admins.length) throw new Error('Conecta tu Telegram primero (Resumen → Avisos por Telegram).');
   const gz = require('node:zlib').gzipSync(Buffer.from(JSON.stringify(await backupObject(true))));
   if (gz.length > 45e6) throw new Error('El respaldo pesa demasiado para Telegram (más de 45 MB). Descárgalo desde el panel.');
@@ -1637,7 +1637,7 @@ async function autoBackup() {
 // Fondos: lo que hay en Central One y lo que tienen TODOS los revendedores (dueño y sub-admins con permiso "saldos")
 route('GET', '/api/admin/funds', 'staff', async (req, res) => {
   const b = await providerBalance(), last = await kvGet('provider_balance');
-  const us = (await C.users.find({ role: 'reseller' }).toArray()).map(u => ({ id: u._id, username: u.username, active: !!u.active, pending: !!u.pending_approval, balances: balancesOf(u) }));
+  const us = (await C.users.find({ role: 'reseller' }, { projection: { store_logo: 0 } }).toArray()).map(u => ({ id: u._id, username: u.username, active: !!u.active, pending: !!u.pending_approval, balances: balancesOf(u) }));
   const tot = { usdt: 0, transfer: 0, mobile: 0 }, withBal = { usdt: 0, transfer: 0, mobile: 0 };
   for (const u of us) for (const c of ['usdt', 'transfer', 'mobile']) { tot[c] += Math.round(u.balances[c] * 100); if (u.balances[c] > 0) withBal[c]++; }
   send(res, 200, {
@@ -1651,13 +1651,13 @@ route('GET', '/api/admin/funds', 'staff', async (req, res) => {
 
 // --- Equipo (sub-administradores) y registro de actividad: solo el dueño ---
 route('GET', '/api/admin/staff', 'admin', async (req, res) =>
-  send(res, 200, (await C.users.find({ role: 'subadmin' }).sort({ _id: -1 }).toArray()).map(u => ({ id: u._id, username: u.username, active: !!u.active,
+  send(res, 200, (await C.users.find({ role: 'subadmin' }, { projection: { store_logo: 0 } }).sort({ _id: -1 }).toArray()).map(u => ({ id: u._id, username: u.username, active: !!u.active,
     totp: !!u.totp_on, perms: normPerms(u.perms || {}), quota: quotaOf(u), last_login: fmt(u.last_login), last_ip: u.last_ip || null, created_at: fmt(u.created_at) }))));
 
 // Control del dueño sobre lo que mueven los sub-admins: cupo usado/restante y desglose por revendedor desde el último restablecimiento.
 route('GET', '/api/admin/team-activity', 'admin', async (req, res) => {
-  const staff = await C.users.find({ role: 'subadmin' }).sort({ _id: -1 }).toArray();
-  const us = new Map((await C.users.find({}).toArray()).map(u => [u._id, u.username]));
+  const staff = await C.users.find({ role: 'subadmin' }, { projection: { store_logo: 0 } }).sort({ _id: -1 }).toArray();
+  const us = new Map((await C.users.find({}, { projection: { store_logo: 0 } }).toArray()).map(u => [u._id, u.username]));
   const out = [];
   for (const m of staff) {
     const since = m.quota_reset_at || m.created_at || new Date(0);
@@ -2069,7 +2069,7 @@ async function migrateMarkup() {
 /** Una sola vez: el consumo de cupo CUP que estaba junto se reparte entre transferencia y saldo móvil según el historial real. */
 async function migrateQuotaSplit() {
   if (await kvGet('quota_split_v1')) return;
-  for (const m of await C.users.find({ role: 'subadmin' }).toArray()) {
+  for (const m of await C.users.find({ role: 'subadmin' }, { projection: { store_logo: 0 } }).toArray()) {
     const since = m.quota_reset_at || m.created_at || new Date(0), used = { usdt: 0, transfer: 0, mobile: 0 };
     for (const r of await C.ledger.find({ by_id: m._id, created_at: { $gte: since } }).toArray()) if (!r.ref) used[curOf(r.currency)] += Math.abs(r.amount_cents);
     await C.users.updateOne({ _id: m._id }, { $set: { adj_used_transfer_c: used.transfer, adj_used_mobile_c: used.mobile, adj_used_cup_c: 0 } });
@@ -2081,8 +2081,8 @@ async function migrateQuotaSplit() {
  *  (nunca se comprobó que fueran del revendedor: bastaba copiar un hash público). Guarda la lista para revisarla y avisa por Telegram. */
 async function migrateWalletAudit() {
   if (await kvGet('wallet_audit_v1')) return;
-  const autos = await C.wallets.find({ by: 'auto' }).toArray(), users = new Map((await C.users.find({}).toArray()).map(x => [x._id, x.username]));
-  const auto = (await C.topup_requests.find({ admin_note: 'Aprobado automáticamente (blockchain)' }).toArray()), per = new Map();
+  const autos = await C.wallets.find({ by: 'auto' }).toArray(), users = new Map((await C.users.find({}, { projection: { store_logo: 0 } }).toArray()).map(x => [x._id, x.username]));
+  const auto = (await C.topup_requests.find({ admin_note: 'Aprobado automáticamente (blockchain)' }, { projection: { image: 0 } }).toArray()), per = new Map();
   for (const r of auto) { const k = users.get(r.user_id) || r.user_id, x = per.get(k) || { n: 0, c: 0 }; x.n++; x.c += r.approved_cents || 0; per.set(k, x); }
   const rep = { at: new Date().toISOString(), revoked: autos.map(w => ({ address: w._id, user: users.get(w.user_id) || w.user_id, created: w.created_at })), auto_deposits: [...per].map(([u, x]) => ({ user: u, count: x.n, usdt: x.c / 100 })) };
   await kvSet('wallet_audit_report', JSON.stringify(rep));
@@ -2114,6 +2114,8 @@ async function migrateWalletAudit() {
   const purgeAudit = () => { if (C.audit.deleteMany) C.audit.deleteMany({ at: { $lt: new Date(Date.now() - 180 * 864e5) } }).catch(() => {}); };
   setInterval(purgeAudit, 24 * 3600e3); setTimeout(purgeAudit, 30000);
   TG.start();
+  // una vez: marcar qué solicitudes viejas tienen foto, para que las listas no tengan que bajarla
+  C.topup_requests.updateMany({ image: { $ne: null }, has_image: { $exists: false } }, { $set: { has_image: 1 } }).catch(e => console.error('has_image:', e.message));
   if (BSC.enabled()) console.log('Depósitos USDT BEP20 automáticos: activos'); else if (process.env.USDT_WALLET && !BSC.walletOk()) console.error('USDT_WALLET no es una dirección BEP20 válida (0x + 40 caracteres)');
   setInterval(() => recheckDeposits().catch(e => console.error('depósitos', e.message)), 30000);
   const SCAN_MS = Number(process.env.SCAN_MS) || 30000;
