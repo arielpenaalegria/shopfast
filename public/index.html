@@ -600,6 +600,20 @@ box-shadow:0 24px 60px -12px #000,0 0 40px -10px #ff6a1f99;animation:evborder 6s
 .pkres .pkitem span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .pkres .pkitem .av2{width:30px!important;height:30px!important;font-size:.85rem!important;flex:none}
 .pkmodal{position:fixed;inset:0;z-index:80;background:#000b;display:flex;align-items:flex-start;justify-content:center;padding-top:8vh;backdrop-filter:blur(3px)}
+/* ===== Botones neumorphism (sombras suaves: luz arriba-izquierda, sombra abajo-derecha) ===== */
+:root{--nm-bg:#1a1433;--nm-dark:#07040f;--nm-light:#2c2352}
+button:not(.evx):not(.evfab):not(.pkitem):not(.ghost):not(.qb):not(.clr){box-shadow:5px 5px 12px var(--nm-dark),-4px -4px 10px var(--nm-light),inset 1px 1px 0 #ffffff2e,inset -1px -1px 0 #0000004d!important}
+button:not(.evx):not(.evfab):not(.pkitem):not(.ghost):not(.qb):not(.clr):not(:disabled):active{transform:scale(.98);box-shadow:inset 4px 4px 9px #0000008c,inset -3px -3px 8px #ffffff14!important}
+button.sec,.chip:not(.on),.navgrid button:not(.on),.tabs4 button:not(.on),.seg button:not(.on){background:linear-gradient(145deg,#211a40,#140f2a)!important;border:1px solid #ffffff0f!important;color:#ece8ff!important}
+button.sec:not(:disabled):hover,.chip:not(.on):hover,.navgrid button:not(.on):hover,.tabs4 button:not(.on):hover{filter:none;background:linear-gradient(145deg,#272047,#17112f)!important}
+button.red{border-color:#ffffff22!important}button.grn{box-shadow:5px 5px 12px var(--nm-dark),-4px -4px 10px var(--nm-light),inset 1px 1px 0 #ffffff40!important}
+.chip.on,.navgrid button.on,.tabs4 button.on{box-shadow:inset 3px 3px 8px #00000059,inset -2px -2px 6px #ffffff26,0 0 14px -4px #ff8a1f!important}
+.qstep{box-shadow:inset 3px 3px 7px #00000080,inset -2px -2px 6px #ffffff12!important;border-color:#ffffff10!important}
+input:not([type=checkbox]):not([type=radio]),select,textarea{box-shadow:inset 3px 3px 7px #00000066,inset -2px -2px 6px #ffffff0d}
+.ftotal{background:linear-gradient(160deg,#0f2a1c,#0b0716 70%) padding-box,linear-gradient(120deg,#22c55e,#a855f7) border-box!important;border:1.5px solid transparent!important}
+.ftl{font-size:.86rem;font-weight:800;color:#bbf7d0}.ftv{font-size:2rem;font-weight:900;color:#4ade80;margin:2px 0 6px;text-shadow:0 0 14px #22c55e66;overflow-wrap:anywhere}
+.ftparts{display:flex;flex-direction:column;gap:3px;font-size:.78rem;color:#d4d4d8}.ftparts span::before{content:'• ';color:#a855f7}
+.ftcov{margin-top:10px;padding:8px 10px;border-radius:12px;font-size:.82rem;font-weight:700}.ftcov.ok{background:#22c55e1f;border:1px solid #22c55e77;color:#bbf7d0}.ftcov.bad{background:#ef44441f;border:1px solid #ef444488;color:#fecaca}
 </style></head><body>
 <header><div class="brand"><img src="logo.jpg" alt=""><b><span class="bn">Shop <em>Fast</em></span></b></div><span id="who"></span></header>
 <main>

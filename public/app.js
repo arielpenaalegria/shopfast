@@ -356,7 +356,7 @@ async function eventWidget(me) {
   if (evOpenedFor !== me.username) { evOpenedFor = me.username; panel.classList.remove('hidden'); } // se abre sola al entrar
   else if (wasOpen) panel.classList.remove('hidden');
 }
-setInterval(() => { if (ME && document.getElementById('evfab')) eventWidget(ME); }, 60000); // actualiza la tabla cada minuto
+setInterval(() => { if (ME && !document.hidden && document.getElementById('evfab')) eventWidget(ME); }, 60000); // actualiza la tabla cada minuto
 async function boot() {
   try {
     const me = await api('GET', '/api/me');
@@ -984,7 +984,7 @@ async function resellerView() {
   }
   // Refresco automático mientras haya algo en curso, pero sin borrar lo que el revendedor está escribiendo
   if (orders.some(o => ['pending', 'processing', 'unknown'].includes(o.status)) || reqs.some(r => r.status === 'pending')) {
-    const tick = () => { if (userBusy()) timer = setTimeout(tick, 10000); else resellerView().catch(() => { timer = setTimeout(tick, 20000); }); };
+    const tick = () => { if (document.hidden || userBusy()) timer = setTimeout(tick, 10000); else resellerView().catch(() => { timer = setTimeout(tick, 20000); }); };
     timer = setTimeout(tick, rtab === 'saldo' ? 15000 : 10000);
   }
 }
@@ -1018,8 +1018,11 @@ async function adminView() {
     out.replaceChildren();
     return put(out, el('div', { class: 'msg err', style: 'margin-bottom:12px' }, 'El dueño exige verificación en dos pasos. Actívala aquí para poder trabajar.'), twoFaCard());
   }
-  const [users, orders, prods, st, reqs] = await Promise.all([can('revendedores') ? api('GET', '/api/admin/users') : none([]), can('pedidos') ? api('GET', '/api/admin/orders') : none([]),
-    OWN ? api('GET', '/api/admin/products') : none([]), OWN ? api('GET', '/api/admin/status') : none({ settings: {} }), can('saldo') ? api('GET', '/api/admin/topup-requests') : none([])]);
+  // Solo se baja lo que usa la sección abierta (antes se bajaban todas las listas en cada toque y cada refresco)
+  const needO = ['resumen', 'pedidos'].includes(tab), needR = ['saldo', 'resumen'].includes(tab), needP = ['resumen', 'ajustes', 'catalogo'].includes(tab);
+  const [users, orders, prods, st, reqs, cnt] = await Promise.all([can('revendedores') ? api('GET', '/api/admin/users') : none([]), can('pedidos') && needO ? api('GET', '/api/admin/orders') : none([]),
+    OWN && needP ? api('GET', '/api/admin/products') : none([]), OWN ? api('GET', '/api/admin/status') : none({ settings: {} }), can('saldo') && needR ? api('GET', '/api/admin/topup-requests') : none([]),
+    api('GET', '/api/admin/counts').catch(() => ({}))]);
   const cat = tab === 'catalogo' ? await api('GET', '/api/admin/catalog?q=' + encodeURIComponent(catQuery)) : [];
   const rep = tab === 'reportes' ? await api('GET', '/api/admin/report?period=' + period) : null;
   out.replaceChildren();
@@ -1084,7 +1087,7 @@ async function adminView() {
   const stat = (l, v, style) => el('div', { class: 'stat' }, el('span', { class: 'mut' }, l), el('b', { style: style || null }, String(v)));
   const sect = t => el('div', { class: 'sect' }, t);
   const act = (label, fn, cls = 'sec') => el('button', { class: cls + ' sm', onclick: async () => { try { await fn(); await adminView(); } catch (e) { if (e.message !== 'Cancelado') alert(e.message); } } }, label);
-  const pending = orders.filter(o => o.status === 'unknown').length, preq = reqs.filter(r => r.status === 'pending').length;
+  const pending = can('pedidos') ? cnt.unknown_orders || 0 : 0, preq = can('saldo') ? cnt.pending_reqs || 0 : 0;
   const pend = users.filter(u => u.pending).length;
   const tSaldo = ['saldo', 'Saldo' + (preq ? ` (${preq})` : '')], tPed = ['pedidos', 'Pedidos' + (pending ? ` (${pending})` : '')], tRev = ['revendedores', 'Revendedores' + (pend ? ` (${pend})` : '')];
   const tFondos = ['fondos', 'Fondos'];
@@ -1640,16 +1643,26 @@ async function adminView() {
     };
     const sq = el('input', { type: 'search', placeholder: 'Buscar revendedor…', autocomplete: 'off', 'aria-label': 'Buscar revendedor' });
     sq.addEventListener('input', () => { fq = sq.value; drawRows(); });
-    const P = f.provider, vend = f.totals.usdt;
+    const P = f.provider, RT = f.rates || {}, eq = { usdt: f.totals.usdt, transfer: RT.transfer > 0 ? f.totals.transfer / RT.transfer : null, mobile: RT.mobile > 0 ? f.totals.mobile / RT.mobile : null };
+    const vend = eq.usdt + (eq.transfer || 0) + (eq.mobile || 0), noRate = CURS.filter(c => c !== 'usdt' && eq[c] === null && f.totals[c] > 0);
+    const gap = P ? Number(P.available) - vend : null;
+    const totalCard = el('div', { class: 'card ftotal' },
+      el('div', { class: 'ftl' }, '💰 Total de saldos de revendedores en USDT'),
+      el('div', { class: 'ftv' }, usdt(vend)),
+      el('div', { class: 'ftparts' }, el('span', {}, `${fmtC(f.totals.usdt, 'usdt')} USDT`),
+        el('span', {}, eq.transfer === null ? `${fmtC(f.totals.transfer, 'transfer')} CUP transf. (sin tasa)` : `${fmtC(f.totals.transfer, 'transfer')} CUP ÷ ${RT.transfer} = ${usdt(eq.transfer)}`),
+        el('span', {}, eq.mobile === null ? `${fmtC(f.totals.mobile, 'mobile')} CUP saldo (sin tasa)` : `${fmtC(f.totals.mobile, 'mobile')} CUP ÷ ${RT.mobile} = ${usdt(eq.mobile)}`)),
+      P ? el('div', { class: 'ftcov ' + (gap >= 0 ? 'ok' : 'bad') }, gap >= 0 ? `✅ Central One lo cubre: te sobran ${usdt(gap)}.` : `⚠️ Central One no lo cubre: faltan ${usdt(-gap)} si todos gastaran su saldo a la vez.`) : null,
+      noRate.length ? el('div', { class: 'mut', style: 'margin-top:6px' }, 'Pon las tasas CUP en Resumen para convertir el saldo en CUP a USDT.') : el('div', { class: 'mut', style: 'margin-top:6px' }, 'Los CUP se convierten con tus tasas actuales.'));
     put(out,
       P ? el('div', { class: 'card fhero' }, el('div', { class: 'bigcoin' }, '₮'),
           el('div', { class: 'fh' }, el('div', { class: 'fhl' }, 'Saldo en Central One'), el('div', { class: 'fhv' }, usd(P.available)),
             P.held != null ? el('span', { class: 'fhp' }, '✓ En pedidos: ' + usd(P.held)) : null,
             el('div', { class: 'mut', style: 'margin-top:6px;font-size:.78rem' }, P.live ? 'en vivo' : 'último dato conocido' + (P.at ? ' (' + P.at + ' UTC)' : ''))), icon('wallet', 'fw'))
         : card('Saldo en Central One', el('div', { class: 'mut' }, f.provider_error || 'Todavía no hay dato del saldo de Central One.')),
-      P && Number(P.available) < vend ? el('div', { class: 'msg err' }, 'Tus revendedores tienen más USDT que lo que hay en Central One: si todos compraran a la vez, no alcanzaría.') : null,
+      totalCard,
       card('Lo que tienen tus revendedores', el('div', { class: 'stats stats3' }, ...CURS.map(c => el('div', { class: 'stat sc' }, el('span', { class: 'mut' }, CURIC[c](), ({ usdt: 'USDT', transfer: 'CUP transf.', mobile: 'CUP saldo' })[c]), el('b', {}, fmtC(f.totals[c], c) + (c === 'usdt' ? '' : ' CUP')), el('span', { class: 'mut' }, `(${f.with_balance[c]} de ${f.count} con saldo)`)))),
-        P ? el('div', { class: 'mut', style: 'margin-top:10px' }, `USDT de revendedores: ${usdt(vend)} · en Central One: ${usdt(P.available)}.`) : null),
+        null),
       el('div', { class: 'card' }, el('div', { class: 'cardh' }, el('h2', {}, '👤➕ Saldo por revendedor'), el('button', { class: 'sec sm', onclick: () => adminView() }, '🔄 Actualizar')),
         el('div', { class: 'search' }, el('span', { class: 'lupa', 'aria-hidden': 'true' }, '🔍'), sq), sortBox, rowsBox),
       OWN ? card('Límites de tus sub-administradores', staff.length ? el('div', {}, ...staff.map(m => el('div', { class: 'lim' },
@@ -1792,9 +1805,9 @@ async function adminView() {
   }
 
   decorate(out);
-  if (orders.some(o => ['pending', 'processing'].includes(o.status)) && ['resumen', 'pedidos'].includes(tab) || (tab === 'saldo' && reqs.some(r => r.status === 'pending' && r.verify === 'wait'))) {
+  if ((cnt.active_orders > 0 && ['resumen', 'pedidos'].includes(tab)) || (tab === 'saldo' && cnt.waiting_reqs > 0)) {
     // el admin tiene campos ya rellenos: solo se pausa si está escribiendo, mirando una foto o con una ventana abierta
-    const busy = () => { const a = document.activeElement; return (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) || Date.now() - lastTyping < 60000 || !!document.querySelector('.zoom, img.proof, .modal'); };
+    const busy = () => { const a = document.activeElement; return document.hidden || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) || Date.now() - lastTyping < 60000 || !!document.querySelector('.zoom, img.proof, .modal'); };
     const tick = () => { if (busy()) timer = setTimeout(tick, 10000); else adminView().catch(() => { timer = setTimeout(tick, 20000); }); };
     timer = setTimeout(tick, 10000);
   }
