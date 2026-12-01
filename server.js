@@ -25,7 +25,9 @@ function priceFor(p, u) {
   return Math.max(priceCents(p.price_e4, u.markup_pct || 0), costC + (u.min_margin_cents || 0));
 }
 const now = () => new Date();
-const kvSet = (k, v) => C.kv.updateOne({ _id: k }, { $set: { value: String(v), updated_at: now() } }, { upsert: true });
+const kvSet = (k, v) => (String(k).startsWith('set_') && (setCache = { at: 0, v: null }), C.kv.updateOne({ _id: k }, { $set: { value: String(v), updated_at: now() } }, { upsert: true }));
+/** Varias claves kv en una sola consulta → Map(clave → { value, updated_at }). */
+const kvMany = async ks => new Map((await C.kv.find({ _id: { $in: ks } }).toArray()).map(r => [r._id, { value: r.value, updated_at: fmt(r.updated_at) }]));
 const kvGet = async k => { const r = await C.kv.findOne({ _id: k }); return r ? { value: r.value, updated_at: fmt(r.updated_at) } : null; };
 
 // ---------- utilidades ----------
@@ -103,10 +105,16 @@ const SETTINGS = {
   pay_off_usdt: { def: 0, check: v => [0, 1, '0', '1', true, false].includes(v), cast: v => (v === 1 || v === '1' || v === true || v === 'true') ? 1 : 0 }, pay_off_transfer: { def: 0, check: v => [0, 1, '0', '1', true, false].includes(v), cast: v => (v === 1 || v === '1' || v === true || v === 'true') ? 1 : 0 }, pay_off_mobile: { def: 0, check: v => [0, 1, '0', '1', true, false].includes(v), cast: v => (v === 1 || v === '1' || v === true || v === 'true') ? 1 : 0 }, // suspender pedidos de saldo por método
 };
 const maintMsg = st => st.maintenance_msg || 'Estamos en mantenimiento. Las recargas están en pausa, vuelve en un rato.';
+// Antes: una consulta a la base por cada ajuste, una tras otra (~20 viajes a MongoDB en casi cada pantalla).
+// Ahora: una sola consulta y se guarda 10 s en memoria (se borra al guardar un ajuste).
+let setCache = { at: 0, v: null };
 async function getSettings() {
+  if (setCache.v && Date.now() - setCache.at < 10000) return { ...setCache.v };
+  const keys = Object.keys(SETTINGS), rows = await C.kv.find({ _id: { $in: keys.map(k => 'set_' + k) } }).toArray(), m = new Map(rows.map(r => [r._id, r.value]));
   const out = {};
-  for (const [k, d] of Object.entries(SETTINGS)) { const r = await kvGet('set_' + k); out[k] = r ? d.cast(r.value) : d.def; }
-  return out;
+  for (const k of keys) { const v = m.get('set_' + k); out[k] = v !== undefined && v !== null ? SETTINGS[k].cast(v) : SETTINGS[k].def; }
+  setCache = { at: Date.now(), v: out };
+  return { ...out };
 }
 
 
@@ -409,7 +417,15 @@ route('POST', '/api/register', null, async (req, res, _u, b) => {
 
 // --- Subrevendedor ---
 // Productos habilitados por el admin y disponibles ahora (con precio, en stock y que pidan datos de destino)
+let prodCache = { at: 0, v: null };
 async function availableProducts(onlyId) {
+  if (!onlyId) { // la lista completa se guarda 15 s (la piden todos los revendedores cada vez que abren el panel)
+    if (prodCache.v && Date.now() - prodCache.at < 15000) return prodCache.v;
+    const v = await availableProductsDb(); prodCache = { at: Date.now(), v }; return v;
+  }
+  return availableProductsDb(onlyId);
+}
+async function availableProductsDb(onlyId) {
   const ps = await C.products.find(onlyId ? { _id: onlyId, active: 1 } : { active: 1 }).toArray();
   if (!ps.length) return [];
   const cs = new Map((await C.catalog.find({ _id: { $in: ps.map(p => p.catalog_item_id) } }).toArray()).map(c => [c._id, c]));
@@ -1015,15 +1031,20 @@ route('GET', '/api/admin/orders', 'staff', async (req, res, _u) => {
 
 // Estado general: saldo en Central One (GET /balance, con caché de 30 s) y catálogo
 let balCache = { at: 0, v: null, err: null };
+let balBusy = null;
 async function providerBalance() {
   if (Date.now() - balCache.at < 30000) return balCache;
+  if (balCache.at) { if (!balBusy) balBusy = refreshBalance().finally(() => { balBusy = null; }); return balCache; } // dato de hace poco ya, se actualiza por detrás
+  return refreshBalance();
+}
+async function refreshBalance() {
   try { balCache = { at: Date.now(), v: await provider.getBalance(), err: null }; if (balCache.v.availableE4 !== null) await kvSet('provider_balance', e4ToStr(balCache.v.availableE4)); }
   catch (e) { balCache = { at: Date.now(), v: null, err: e.message }; }
   return balCache;
 }
 route('GET', '/api/admin/status', 'admin', async (req, res, _u) => {
-  const b = await providerBalance(), last = await kvGet('provider_balance'), low = await kvGet('balance_low'),
-    sync = await kvGet('catalog_synced'), wt = await kvGet('webhook_test');
+  const [K, me0, st0] = await Promise.all([kvMany(['backup_last', 'backup_last_err', 'low_balance_threshold', 'provider_down', 'rates_updated']), C.users.findOne({ _id: _u.id }), getSettings()]);
+  const [b, last, low, sync, wt] = await Promise.all([providerBalance(), kvGet('provider_balance'), kvGet('balance_low'), kvGet('catalog_synced'), kvGet('webhook_test')]);
   send(res, 200, {
     provider_balance: b.v ? { available: e4ToStr(b.v.availableE4), held: e4ToStr(b.v.heldE4), live: true }
       : (last ? { available: last.value, held: null, live: false, at: last.updated_at } : null),
@@ -1032,11 +1053,11 @@ route('GET', '/api/admin/status', 'admin', async (req, res, _u) => {
     catalog_synced_at: sync ? sync.updated_at : null,
     webhooks: !!process.env.WEBHOOK_SECRET,
     webhook_test_at: wt ? wt.updated_at : null,
-    telegram: TG.enabled(), telegram_linked: !!(await C.users.findOne({ _id: _u.id })).telegram_chat_id,
-    low_balance_threshold: Number(((await kvGet('low_balance_threshold')) || {}).value || 0),
-    settings: await getSettings(),
-    rates_updated: ((await kvGet('rates_updated')) || {}).value || null, provider_down: ((await kvGet('provider_down')) || {}).value === '1', db_mode: process.env.MONGODB_URI ? 'mongodb' : 'memory',
-    backup_last: ((await kvGet('backup_last')) || {}).value || null, backup_err: ((await kvGet('backup_last_err')) || {}).value || '',
+    telegram: TG.enabled(), telegram_linked: !!(me0 && me0.telegram_chat_id),
+    low_balance_threshold: Number((K.get('low_balance_threshold') || {}).value || 0),
+    settings: st0,
+    rates_updated: (K.get('rates_updated') || {}).value || null, provider_down: (K.get('provider_down') || {}).value === '1', db_mode: process.env.MONGODB_URI ? 'mongodb' : 'memory',
+    backup_last: (K.get('backup_last') || {}).value || null, backup_err: (K.get('backup_last_err') || {}).value || '',
   });
 });
 
@@ -1959,6 +1980,7 @@ const SEC = {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   res._gz = /\bgzip\b/.test(req.headers['accept-encoding'] || '');
+  const t0 = Date.now(); res.on('finish', () => { const ms = Date.now() - t0; if (ms > 1500 && url.pathname.startsWith('/api/')) console.log(`LENTO ${ms} ms ${req.method} ${url.pathname}`); });
   try {
     if (url.pathname === '/status') { // para monitores externos (UptimeRobot, BetterStack…): responde 503 si la base de datos no contesta
       let db = true; try { await Promise.race([C.kv.findOne({ _id: 'ping' }), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 3000))]); } catch { db = false; }
