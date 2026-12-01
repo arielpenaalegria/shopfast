@@ -27,6 +27,12 @@ async function connect() {
   await C.products.createIndex({ catalog_item_id: 1 }, { unique: true });
   await C.orders.createIndex({ user_id: 1, _id: -1 });
   await C.orders.createIndex({ status: 1 });
+  // índices para que el torneo, las ventas y los contadores no recorran toda la base
+  await C.orders.createIndex({ status: 1, created_at: 1 });
+  await C.users.createIndex({ role: 1 });
+  await C.users.createIndex({ parent_id: 1 }, { sparse: true });
+  await C.topup_requests.createIndex({ user_id: 1, status: 1 });
+  await C.topup_requests.createIndex({ ip: 1, status: 1, created_at: 1 }, { sparse: true });
   await C.ledger.createIndex({ user_id: 1, _id: -1 });
   await C.ledger.createIndex({ by_id: 1, _id: -1 });
   await C.topup_requests.createIndex({ user_id: 1, _id: -1 });

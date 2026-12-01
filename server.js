@@ -30,8 +30,14 @@ const kvGet = async k => { const r = await C.kv.findOne({ _id: k }); return r ? 
 
 // ---------- utilidades ----------
 function send(res, code, obj, headers = {}) {
+  const body = JSON.stringify(obj);
+  // respuestas grandes comprimidas: en conexiones lentas (Cuba) pesa 5-8 veces menos
+  if (res._gz && body.length > 1400) {
+    res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Encoding': 'gzip', Vary: 'Accept-Encoding', ...headers });
+    return res.end(require('node:zlib').gzipSync(body, { level: 5 }));
+  }
   res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers });
-  res.end(JSON.stringify(obj));
+  res.end(body);
 }
 function readBody(req, max = 20000) {
   return new Promise((resolve, reject) => {
@@ -747,6 +753,12 @@ route('POST', '/api/assistants/lock', 'reseller', async (req, res, u, b) => {
   send(res, 200, { ok: true });
 });
 
+// Insignias del menú del admin sin bajar listas enteras
+route('GET', '/api/admin/counts', 'staff', async (req, res) => {
+  const [unknown, active, preq, pwait, pend] = await Promise.all([C.orders.countDocuments({ status: 'unknown' }), C.orders.countDocuments({ status: { $in: ['pending', 'processing'] } }),
+    C.topup_requests.countDocuments({ status: 'pending' }), C.topup_requests.countDocuments({ status: 'pending', verify: 'wait' }), C.users.countDocuments({ role: 'reseller', pending_approval: 1 })]);
+  send(res, 200, { unknown_orders: unknown, active_orders: active, pending_reqs: preq, waiting_reqs: pwait, pending_users: pend });
+});
 // ---------- Torneo "Furia de Recargas" ----------
 // Cuenta las recargas COMPLETADAS de cada revendedor entre inicio y fin (hora de Cuba, UTC-5 en estas fechas).
 // Las recargas de sus asistentes suman a su revendedor. Las cuentas desactivadas no participan.
@@ -1611,6 +1623,7 @@ route('GET', '/api/admin/funds', 'staff', async (req, res) => {
     provider: b.v ? { available: e4ToStr(b.v.availableE4), held: e4ToStr(b.v.heldE4), live: true } : (last ? { available: last.value, held: null, live: false, at: last.updated_at } : null),
     provider_error: b.err || null,
     totals: { usdt: tot.usdt / 100, transfer: tot.transfer / 100, mobile: tot.mobile / 100 }, with_balance: withBal, count: us.length,
+    rates: await getSettings().then(st => ({ transfer: Number(st.rate_transfer) || 0, mobile: Number(st.rate_mobile) || 0 })),
     resellers: us.sort((a, c) => (c.balances.usdt - a.balances.usdt) || a.username.localeCompare(c.username)),
   });
 });
@@ -1927,6 +1940,16 @@ async function bootstrapAdmin() {
 }
 
 // ---------- servidor ----------
+/** Archivos de public/ en memoria (con versión comprimida y ETag). Se relee si cambia la fecha del archivo. */
+const STATIC = new Map();
+function staticFile(full) {
+  const mt = fs.statSync(full).mtimeMs, c = STATIC.get(full);
+  if (c && c.mt === mt) return c;
+  const raw = fs.readFileSync(full), z = require('node:zlib');
+  const gz = /\.(html|js|css|svg|json)$/.test(full) ? z.gzipSync(raw, { level: 9 }) : null;
+  const v = { mt, raw, gz, etag: '"' + require('node:crypto').createHash('sha1').update(raw).digest('base64').slice(0, 16) + '"' };
+  STATIC.set(full, v); return v;
+}
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.jpg': 'image/jpeg', '.png': 'image/png' };
 const SEC = {
   'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer',
@@ -1935,6 +1958,7 @@ const SEC = {
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
+  res._gz = /\bgzip\b/.test(req.headers['accept-encoding'] || '');
   try {
     if (url.pathname === '/status') { // para monitores externos (UptimeRobot, BetterStack…): responde 503 si la base de datos no contesta
       let db = true; try { await Promise.race([C.kv.findOne({ _id: 'ping' }), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 3000))]); } catch { db = false; }
@@ -1978,9 +2002,13 @@ const server = http.createServer(async (req, res) => {
     let f = url.pathname === '/' ? '/index.html' : url.pathname;
     const full = path.join(PUBLIC, path.normalize(f));
     if (!full.startsWith(PUBLIC + path.sep) || !fs.existsSync(full) || !fs.statSync(full).isFile()) { res.writeHead(404); return res.end('No encontrado'); }
-    // no-cache: el navegador siempre comprueba si hay versión nueva (si no, tras un deploy seguía usando el app.js viejo)
-    res.writeHead(200, { 'Content-Type': MIME[path.extname(full)] || 'application/octet-stream', 'Cache-Control': /\.(html|js|css)$/.test(full) ? 'no-cache' : 'public, max-age=86400', ...SEC });
-    fs.createReadStream(full).pipe(res);
+    // no-cache + ETag: el navegador pregunta si hay versión nueva y, si no la hay, recibe un 304 vacío en vez de bajar todo otra vez.
+    // Además va comprimido (app.js pasa de ~185 KB a ~40 KB).
+    const sf = staticFile(full), type = MIME[path.extname(full)] || 'application/octet-stream';
+    const h = { 'Content-Type': type, 'Cache-Control': /\.(html|js|css)$/.test(full) ? 'no-cache' : 'public, max-age=86400', ETag: sf.etag, Vary: 'Accept-Encoding', ...SEC };
+    if (req.headers['if-none-match'] === sf.etag) { res.writeHead(304, h); return res.end(); }
+    if (res._gz && sf.gz) { res.writeHead(200, { ...h, 'Content-Encoding': 'gzip', 'Content-Length': sf.gz.length }); return res.end(sf.gz); }
+    res.writeHead(200, { ...h, 'Content-Length': sf.raw.length }); res.end(sf.raw);
   } catch (e) {
     console.error(e);
     if (!res.headersSent) send(res, 500, { error: 'Error interno' });
