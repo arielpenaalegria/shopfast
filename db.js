@@ -18,10 +18,13 @@ async function connect() {
     console.error('ERROR: falta MONGODB_URI (cadena de conexión de MongoDB Atlas).');
     process.exit(1);
   }
-  client = new MongoClient(uri || 'memory://', { serverSelectionTimeoutMS: 20000 });
+  // minPoolSize: conexiones ya abiertas (abrir una nueva con TLS cuesta varios viajes); zlib: menos datos por el cable
+  client = new MongoClient(uri || 'memory://', { serverSelectionTimeoutMS: 20000, minPoolSize: 6, maxPoolSize: 20, compressors: ['zlib'] });
   await client.connect();
   const db = client.db(process.env.MONGODB_DB || 'panel');
   for (const n of ['users', 'ledger', 'catalog', 'products', 'orders', 'kv', 'webhook_events', 'counters', 'topup_requests', 'wallets', 'audit']) C[n] = db.collection(n);
+  // Lotes grandes: por defecto MongoDB manda 101 documentos y pide el resto en otro viaje (cada viaje a Atlas cuesta)
+  for (const col of Object.values(C)) { const f = col.find.bind(col); col.find = (q, o) => f(q, { batchSize: 2000, ...(o || {}) }); }
 
   await C.users.createIndex({ username_lc: 1 }, { unique: true });
   await C.products.createIndex({ catalog_item_id: 1 }, { unique: true });
