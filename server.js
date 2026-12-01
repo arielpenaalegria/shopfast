@@ -196,7 +196,12 @@ const auditCat = r => r.action === 'login' ? 'login' : (r.role === 'admin' || r.
 const auditOut = r => ({ id: r._id, at: fmt(r.at), actor: r.actor, role: r.role, label: r.label, action: r.action, target: r.target, detail: r.detail || {}, ok: r.ok, status: r.status, ip: r.ip, cat: auditCat(r) });
 async function auditRows(sp, max) {
   const cat = sp.get('cat') || 'all', q = (sp.get('q') || '').trim().toLowerCase();
-  const rows = (await C.audit.find({}).sort({ _id: -1 }).limit(5000).toArray()).map(auditOut)
+  // El filtro por tipo lo hace MongoDB (antes se bajaban 5000 registros cada vez, también en el Resumen)
+  const STAFF = ['admin', 'subadmin'];
+  const f = cat === 'login' ? { action: 'login' } : cat === 'staff' ? { action: { $ne: 'login' }, role: { $in: STAFF } } : cat === 'reseller' ? { action: { $ne: 'login' }, role: { $nin: STAFF } }
+    : cat === 'fail' ? { ok: false } : cat === 'money' ? { role: 'subadmin', ok: true, action: { $in: ['admin/balance', 'admin/topup-decide'] } } : {};
+  const scan = q ? 5000 : cat === 'money' ? Math.max(max * 3, 300) : max;
+  const rows = (await C.audit.find(f).sort({ _id: -1 }).limit(scan).toArray()).map(auditOut)
     .filter(r => (cat === 'all' || r.cat === cat || (cat === 'fail' && !r.ok) || (cat === 'money' && isTeamMoney(r)))
       && (!q || [r.actor, r.label, r.target, r.ip, JSON.stringify(r.detail)].join(' ').toLowerCase().includes(q)));
   return rows.slice(0, max);
@@ -814,7 +819,7 @@ async function eventRows(E) {
   const key = E.start.getTime() + '-' + E.end.getTime();
   if (eventCache.rows && eventCache.key === key && Date.now() - eventCache.t < 30e3) return eventCache.rows;
   const users = await C.users.find({ role: 'reseller' }, { projection: { store_logo: 0 } }).toArray(), byId = new Map(users.map(u => [u._id, u]));
-  const os = await C.orders.find({ status: 'completed', created_at: { $gte: E.start, $lt: E.end } }).toArray();
+  const os = await C.orders.find({ status: 'completed', created_at: { $gte: E.start, $lt: E.end } }, { projection: { user_id: 1, cost_e4: 1, price_usdt_cents: 1, price_cents: 1, product_name: 1, created_at: 1, currency: 1, status: 1 } }).toArray();
   const agg = new Map();
   for (const o of os) {
     let u = byId.get(o.user_id); if (!u) continue;
@@ -874,7 +879,7 @@ function periodStarts() {
 async function salesOf(uids) {
   const P = periodStarts(), mk = () => ({ count: 0, usdt: 0, transfer: 0, mobile: 0 });
   const out = { today: mk(), yesterday: mk(), week: mk(), month: mk(), total: mk() };
-  const os = await C.orders.find({ user_id: { $in: uids }, status: 'completed' }).toArray();
+  const os = await C.orders.find({ user_id: { $in: uids }, status: 'completed' }, { projection: { user_id: 1, cost_e4: 1, price_usdt_cents: 1, price_cents: 1, product_name: 1, created_at: 1, currency: 1, status: 1 } }).toArray();
   for (const o of os) {
     const t = new Date(o.created_at).getTime(), c = curOf(o.currency), v = o.price_cents;
     const add = k => { out[k].count++; out[k][c] += v; };
@@ -1532,7 +1537,7 @@ route('GET', '/api/admin/report', 'admin', async (req, res) => {
   if (period === 'week') d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); // lunes
   if (period === 'month') d.setUTCDate(1);
   if (period === 'all') d.setTime(0);
-  const rows = await C.orders.find({ status: 'completed', created_at: { $gte: d } }).toArray();
+  const rows = await C.orders.find({ status: 'completed', created_at: { $gte: d } }, { projection: { user_id: 1, cost_e4: 1, price_usdt_cents: 1, price_cents: 1, product_name: 1, created_at: 1, currency: 1, status: 1 } }).toArray();
   const users = new Map((await C.users.find({ role: 'reseller' }, { projection: { store_logo: 0 } }).toArray()).map(u => [u._id, u.username]));
   const by = new Map(), prod = new Map();
   let sold = 0, cost = 0;
@@ -1545,7 +1550,7 @@ route('GET', '/api/admin/report', 'admin', async (req, res) => {
   // últimos 14 días, para la gráfica de barras
   const since = new Date(Date.now() - 13 * 864e5); since.setUTCHours(0, 0, 0, 0);
   const days = new Map(); for (let i = 0; i < 14; i++) days.set(new Date(since.getTime() + i * 864e5).toISOString().slice(0, 10), 0);
-  for (const o of await C.orders.find({ status: 'completed', created_at: { $gte: since } }).toArray()) {
+  for (const o of await C.orders.find({ status: 'completed', created_at: { $gte: since } }, { projection: { user_id: 1, cost_e4: 1, price_usdt_cents: 1, price_cents: 1, product_name: 1, created_at: 1, currency: 1, status: 1 } }).toArray()) {
     const k = o.created_at.toISOString().slice(0, 10); if (days.has(k)) days.set(k, days.get(k) + (o.price_usdt_cents ?? o.price_cents) - Math.round(o.cost_e4 / 100));
   }
   const c2 = v => v / 100;
