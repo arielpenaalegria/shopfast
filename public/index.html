@@ -812,6 +812,41 @@ body.yx button.paybtn.need{background:linear-gradient(90deg,#7b5cff,#5b3fe0)!imp
 .pendbuy .big{margin-top:6px}
 .pfban{display:grid;gap:3px;padding:12px 14px;margin:0 0 12px;border-radius:16px;background:linear-gradient(160deg,#2a1f6b,#1b1e3a);border:1.5px solid #ffc83d99;box-shadow:0 0 20px -8px #ffc83d}
 .pfban span{font-size:.86rem;color:#d8dcf5}
+/* ===== Iconos de línea + carpetas (tienda) ===== */
+svg.yi{width:1.15em;height:1.15em;flex:none;display:inline-block;vertical-align:-.22em;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;margin-right:.38em}
+button svg.yi:last-child:first-child{margin-right:0}
+body.yx .msg svg.yi{width:1.2em;height:1.2em}
+body.yx .yi-check{color:#4ade80}body.yx .yi-x,body.yx .yi-ban{color:#f87171}body.yx .yi-clock{color:#fbbf24}body.yx .yi-alert{color:#fbbf24}body.yx .yi-camera{color:#7dd3fc}
+body.yx button .yi-check,body.yx button .yi-x,body.yx button .yi-ban,body.yx button .yi-clock{color:currentColor}
+svg.yi.gold{color:#ffc83d}svg.yi.silver{color:#cbd5e1}svg.yi.bronze{color:#f59e5b}
+/* tipo de paquete: icono con color propio */
+.pk-ic{display:grid;place-items:center;width:46px;height:46px;margin:0 auto 2px;border-radius:14px;background:radial-gradient(circle at 30% 25%,#ffffff22,transparent 60%),#2a3a8f;box-shadow:inset 0 0 0 1px #ffffff1f,0 6px 14px -6px #3b82f6;filter:none!important;font-size:0}
+.pk-ic svg.yi{width:26px;height:26px;margin:0;stroke-width:1.7;color:#7dd3fc}
+.pk-ic.t-pases{background:radial-gradient(circle at 30% 25%,#ffffff22,transparent 60%),#6b2a8f;box-shadow:inset 0 0 0 1px #ffffff1f,0 6px 14px -6px #a855f7}.pk-ic.t-pases svg.yi{color:#e9b8ff}
+.pk-ic.t-membresias{background:radial-gradient(circle at 30% 25%,#ffffff22,transparent 60%),#7a5a12;box-shadow:inset 0 0 0 1px #ffffff1f,0 6px 14px -6px #ffc83d}.pk-ic.t-membresias svg.yi{color:#ffe08a}
+.pk-ic.t-otro{background:radial-gradient(circle at 30% 25%,#ffffff22,transparent 60%),#2b2f52}.pk-ic.t-otro svg.yi{color:#c9cdea}
+.pk.on .pk-ic{background:radial-gradient(circle at 30% 25%,#ffffff33,transparent 60%),#a77400!important;box-shadow:0 0 0 1px #ffc83d,0 6px 16px -6px #ffc83d!important}.pk.on .pk-ic svg.yi{color:#fff6d6}
+/* monograma de juego */
+.gb.mono{display:grid;place-items:center;font-family:"Sora","Bricolage Grotesque",sans-serif;font-weight:800;letter-spacing:.02em;color:#fff;background:linear-gradient(150deg,hsl(var(--h) 70% 52%),hsl(calc(var(--h) + 40) 70% 32%))!important;box-shadow:inset 0 1px 0 #ffffff40,0 6px 14px -8px hsl(var(--h) 80% 50%)}
+.gb.mono.sm{font-size:.78rem}
+/* saldos: iconos de moneda */
+body.yx .bal3 .ic svg.yi,body.yx .bal3 span svg.yi{margin:0;width:1.05em;height:1.05em}
+body.yx .heroh>span svg.yi{width:1.2em;height:1.2em}
+/* carpetas */
+.fold{margin:0 0 10px;border-radius:18px;background:var(--y-sf,#1b1e3a);border:1.5px solid var(--y-line,#2b2f52);overflow:hidden;transition:border-color .25s,box-shadow .25s}
+.fold[open]{border-color:#4a4590;box-shadow:0 10px 30px -18px #000,0 0 0 1px #7b5cff22}
+.fold>summary{list-style:none;display:flex;align-items:center;gap:12px;padding:14px 14px;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent}
+.fold>summary::-webkit-details-marker{display:none}
+.fic{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(150deg,#3b2a8f,#241b5e);box-shadow:inset 0 1px 0 #ffffff26;color:#ffd76a}
+.fic svg.yi{width:21px;height:21px;margin:0}
+.ft{flex:1;min-width:0;display:grid;gap:1px}.ft b{font-size:1rem;font-weight:800}.ft small{font-size:.76rem;color:var(--y-mut,#9aa0c8);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fch{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:#ffffff0f;color:var(--y-mut,#9aa0c8);transition:transform .3s cubic-bezier(.34,1.4,.64,1),background .2s,color .2s}
+.fch svg.yi{width:16px;height:16px;margin:0}
+.fold[open] .fch{transform:rotate(45deg);background:var(--coin,#ffc83d);color:#16192b}
+.fbody{padding:0 14px 14px;animation:fIn .3s ease-out}
+@keyframes fIn{from{opacity:0;transform:translateY(-4px)}}
+body.yx .fbody>.card.fcard{background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important;margin:0!important}
+@media (prefers-reduced-motion:reduce){.fbody{animation:none}.fch{transition:none}}
 </style><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=Sora:wght@600;700;800&display=swap" rel="stylesheet"></head><body>
 <div id="xmas" aria-hidden="true"><i></i><i></i><i></i></div><script>(function(){var d=new Date(),m=d.getMonth(),n=d.getDate();if(m===11||(m===0&&n<=6))document.documentElement.classList.add("xmas");})();</script>
 <header><div class="brand"><img src="logo.jpg" alt=""><b><span class="bn">Shop <em>Fast</em></span></b></div><span id="who"></span></header>

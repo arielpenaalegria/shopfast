@@ -665,7 +665,7 @@ async function resellerView() {
       types.length > 1 ? el('div', { class: 'chips', style: 'margin-bottom:10px' }, ...types.map(([k, l]) => el('button', { class: 'chip' + (k === pick.ptype ? ' on' : ''), onclick: () => { pick.ptype = k; pick.product = null; renderBuy(); } }, `${l} (${byType.get(k).length})`))) : null,
       el('div', { class: 'pk-grid' }, ...list.map(p => { const pr = priceIn(p, payCur), sn = shortName(p.name), m = /^(.*?)\s*\((.+)\)\s*$/.exec(sn);
         return el('button', { class: 'pk' + (p.id === pick.product ? ' on' : ''), onclick: () => { if (pick.product !== p.id) pick.qty = 1; pick.product = p.id; scrollTo3 = true; renderBuy(); } },
-          el('span', { class: 'pk-ic' }, ({ diamantes: '💎', pases: '🎟️', membresias: '👑' })[typeOf(p)] || '🎮'),
+          el('span', { class: 'pk-ic t-' + (typeOf(p) || 'otro') }, yIcon(({ diamantes: 'gem', pases: 'ticket', membresias: 'crown' })[typeOf(p)] || 'box')),
           el('b', {}, m ? m[1] : sn), m ? el('small', {}, m[2]) : null,
           el('span', { class: 'pk-pr' }, payCur === 'usdt' ? Number(pr).toFixed(2) : Math.round(pr).toLocaleString('es'), el('small', {}, payCur === 'usdt' ? ' USDT' : ' CUP'))); })));
     const p = list.find(x => x.id === pick.product);
@@ -1096,8 +1096,9 @@ async function resellerView() {
         methods.length > 1 ? el('div', { class: 'chips', style: 'margin-bottom:12px' }, ...methods.map(([k, l]) =>
           el('button', { class: 'chip' + (depMethod === k ? ' on' : ''), onclick: () => { depMethod = k; try { sessionStorage.setItem('depM', k); } catch {} resellerView(); } }, l + (susp[k] ? ' ⏸' : '')))) : null,
         methods.length ? (susp[depMethod] ? card('Pagos en pausa', el('div', { class: 'msg warn' }, 'Los pagos por ' + METHOD_L[depMethod] + ' están suspendidos por ahora. Usa otro método.')) : depositForm(depMethod)) : card('Depositar', el('div', { class: 'mut' }, 'Todavía no hay métodos de pago configurados.'))),
-      card('Mis depósitos', chipBox, listBox));
+      el('div', { class: 'card' }, el('h2', {}, 'Mis depósitos'), chipBox, listBox));
     paint();
+    setTimeout(() => { const last = [...out.children].reverse().find(c => c.classList && c.classList.contains('card')); if (last) { const h = last.querySelector(':scope > h2'); h.remove(); last.classList.add('fcard'); const f = folder('Mis depósitos', 'receipt', `${cnt('pending')} pendiente${cnt('pending') === 1 ? '' : 's'} · ${cnt('approved')} aprobado${cnt('approved') === 1 ? '' : 's'}`, true); last.before(f); f.querySelector('.fbody').append(last); } }, 0);
   }
   if (rtab === 'saldo' && !CLI) {
     // Sub-pestañas: 3 métodos de depósito
@@ -1114,6 +1115,7 @@ async function resellerView() {
           r.admin_note ? el('div', { class: 'mut' }, r.admin_note) : null),
         el('div', { class: 'r' }, el('div', {}, (r.approved ?? r.chain_amount ?? r.amount) == null ? '—' : money(r.approved ?? r.chain_amount ?? r.amount, r.currency)), tag(r.status, REQ))))) : el('div', { class: 'mut' }, 'No has pedido saldo todavía.')));
   }
+  if (rtab === 'cuenta') { setTimeout(() => foldify(out, { 'Mi cuenta': 'Usuario y tipo de cuenta', '¿Quieres ser revendedor?': 'Precios más bajos para revender', 'Avisos por Telegram': 'Recibe avisos de tus recargas', 'Cambiar mi contraseña': 'Cámbiala cuando quieras', 'Cuenta de Google': 'Entra con un toque', 'Sesiones': 'Cierra sesión en otros equipos', 'Mi tienda': 'Nombre y logo de tu tienda' }), 0); }
   if (rtab === 'cuenta') {
     put(out, card('Mi cuenta', el('div', {}, 'Usuario: ', el('b', {}, me.username)), ASIS ? el('div', { class: 'mut', style: 'margin-top:6px' }, '🤝 Eres asistente de ' + extra.assistant_of + '. Él te pasa el saldo.') : null,
       CLI ? el('div', { class: 'mut', style: 'margin-top:6px' }, '🛒 Cuenta de cliente') : null),
@@ -1121,7 +1123,7 @@ async function resellerView() {
         : el('div', {}, el('div', { class: 'mut', style: 'margin-bottom:8px' }, 'Los revendedores compran a precio más bajo para revender. El administrador aprueba cada solicitud.'),
           el('button', { onclick: async e => { e.target.disabled = true; try { await api('POST', '/api/reseller-request', {}); flash = ['Solicitud enviada. Te avisamos cuando la revisen.', 'ok']; resellerView(); } catch (err) { alert(err.message); e.target.disabled = false; } } }, '🙋 Quiero ser revendedor'))) : null,
       ASIS || CLI ? null : el('button', { class: 'hm-link', onclick: () => goTab('ventas') }, el('span', {}, '📈'), el('div', {}, el('b', {}, 'Mis ventas'), el('small', {}, 'Hoy, ayer, semana, mes y total consumido')), el('i', {}, '›')),
-      ASIS || CLI ? null : storeCard(extra), googleCard(), telegramCard(extra, resellerView) || card('Avisos por Telegram', el('div', { class: 'mut' }, 'El administrador todavía no activó los avisos por Telegram.')), ...accountCards(false));
+      ASIS || CLI ? null : storeCard(extra), telegramCard(extra, resellerView) || card('Avisos por Telegram', el('div', { class: 'mut' }, 'El administrador todavía no activó los avisos por Telegram.')), ...accountCards(false));
   }
   // Refresco automático mientras haya algo en curso, pero sin borrar lo que el revendedor está escribiendo
   if (orders.some(o => ['pending', 'processing', 'unknown'].includes(o.status)) || reqs.some(r => r.status === 'pending')) {
@@ -1132,6 +1134,110 @@ async function resellerView() {
 
 /* =================== ADMIN =================== */
 /** Pone un icono delante de los títulos de cada tarjeta del panel (solo adorno). */
+
+/* ================= ICONOS DE LÍNEA (reemplazan a los emojis en la tienda) ================= */
+const YI = {
+  bolt: '<path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/>',
+  receipt: '<path d="M6 2h12v20l-3-2-3 2-3-2-3 2V2Z"/><path d="M9 7h6M9 11h6M9 15h4"/>',
+  wallet: '<rect x="3" y="6" width="18" height="14" rx="3"/><path d="M3 10h18M16 15h2"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/>',
+  users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/>',
+  userplus: '<circle cx="10" cy="8" r="4"/><path d="M3 20.5a7 7 0 0 1 14 0M19 8v6M16 11h6"/>',
+  cart: '<path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6.2"/><circle cx="10" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/>',
+  coin: '<circle cx="12" cy="12" r="9"/><path d="M8 8h8M12 8v9"/>',
+  bank: '<path d="M3 10 12 4l9 6"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18"/>',
+  phone: '<rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M11 18h2"/>',
+  check: '<circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.7 2.7L16.5 9.5"/>',
+  x: '<circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4Z"/><circle cx="12" cy="13" r="3.5"/>',
+  image: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="m4 18 5-5 4 4 3-3 4 4"/>',
+  chart: '<path d="M4 20V4M4 20h16"/><path d="m7 15 4-4 3 3 5-6"/>',
+  game: '<path d="M7 8h10a5 5 0 0 1 4.9 6l-.6 3a2.6 2.6 0 0 1-4.6 1L15 16H9l-1.7 2a2.6 2.6 0 0 1-4.6-1l-.6-3A5 5 0 0 1 7 8Z"/><path d="M7.5 11v3M6 12.5h3M16 11.5h.01M18 13.5h.01"/>',
+  gem: '<path d="M6 3h12l3 6-9 12L3 9l3-6Z"/><path d="M3 9h18M9 3l3 6 3-6M12 21 9 9M12 21l3-12"/>',
+  ticket: '<path d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v3a2 2 0 0 0 0 4v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3a2 2 0 0 0 0-4Z"/><path d="M14 5v14" stroke-dasharray="2 2"/>',
+  crown: '<path d="m3 8 4.5 4L12 5l4.5 7L21 8l-2 11H5Z"/>',
+  lock: '<rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>',
+  unlock: '<rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 7.6-1.7"/>',
+  ban: '<circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/>',
+  pause: '<circle cx="12" cy="12" r="9"/><path d="M10 9v6M14 9v6"/>',
+  flame: '<path d="M12 22a7 7 0 0 0 7-7c0-4-3-6-4-10-2 2-3 4-3 6-1-1-2-2-2-4-2 2-5 5-5 8a7 7 0 0 0 7 7Z"/>',
+  trophy: '<path d="M7 4h10v5a5 5 0 0 1-10 0V4Z"/><path d="M7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3M12 14v4M8 21h8M9 18h6"/>',
+  medal: '<circle cx="12" cy="15" r="6"/><path d="M8 3h3l1 6M16 3h-3l-1 6"/><path d="m12 12 1 2h2l-1.6 1.3.6 2-2-1.2-2 1.2.6-2L9 14h2Z"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+  card: '<rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6 15h4"/>',
+  gift: '<rect x="3" y="8" width="18" height="5" rx="1"/><path d="M5 13v8h14v-8M12 8v13M12 8S10 3 7.5 4.5 9 8 12 8Zm0 0s2-5 4.5-3.5S15 8 12 8Z"/>',
+  calendar: '<rect x="3.5" y="5" width="17" height="16" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15Z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
+  send: '<path d="m3 11 18-8-8 18-2-8-8-2Z"/>',
+  box: '<path d="m3 7.5 9-4.5 9 4.5v9L12 21l-9-4.5v-9Z"/><path d="m3 7.5 9 4.5 9-4.5M12 12v9"/>',
+  alert: '<path d="M12 3 2 20h20L12 3Z"/><path d="M12 10v4M12 17h.01"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/>',
+  sparkle: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
+  shield: '<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/>',
+  doc: '<path d="M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>', minus: '<path d="M5 12h14"/>',
+  refresh: '<path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4"/>',
+  chat: '<path d="M4 5h16v11H9l-5 4V5Z"/>', trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+  store: '<path d="M4 9 5.5 4h13L20 9M4 9h16v11H4V9Z"/><path d="M4 9a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0M10 20v-5h4v5"/>',
+  link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+  key: '<circle cx="8" cy="15" r="4.5"/><path d="m11.5 11.5 9-9M17 6l2.5 2.5M15 8l2 2"/>',
+  logout: '<path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10"/>',
+  copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/>',
+  hand: '<path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V11M11 10V4.5a1.5 1.5 0 0 1 3 0V11M14 10V6a1.5 1.5 0 0 1 3 0v8a7 7 0 0 1-7 7h-.5A6.5 6.5 0 0 1 4 16l-1-4a1.5 1.5 0 0 1 2.8-1L8 13"/>',
+  google: '<path d="M20 12.2c0-.6 0-1.2-.2-1.7H12v3.3h4.5a3.9 3.9 0 0 1-1.7 2.5v2h2.7c1.6-1.4 2.5-3.6 2.5-6.1Z"/><path d="M12 20.5a8 8 0 0 0 5.5-2l-2.7-2a5 5 0 0 1-7.5-2.7H4.5v2.1A8.5 8.5 0 0 0 12 20.5Z"/><path d="M7.3 13.8a5 5 0 0 1 0-3.6V8.1H4.5a8.5 8.5 0 0 0 0 7.8Z"/><path d="M12 6.4a4.6 4.6 0 0 1 3.3 1.3l2.4-2.4A8 8 0 0 0 4.5 8.1l2.8 2.1A5 5 0 0 1 12 6.4Z"/>',
+};
+const yIcon = (n, cls = '') => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'yi ' + cls + ' yi-' + n); s.setAttribute('aria-hidden', 'true'); s.innerHTML = YI[n] || YI.sparkle; return s; };
+/** Qué icono va en lugar de cada emoji (los que no están en la lista se quitan). */
+const EMO = { '⚡': 'bolt', '🧾': 'receipt', '💰': 'wallet', '👛': 'wallet', '👤': 'user', '👥': 'users', '🤝': 'users', '🙋': 'hand', '🛒': 'cart', '💲': 'coin', '💵': 'coin', '🪙': 'coin', '🏦': 'bank', '🏛': 'bank', '📱': 'phone', '📞': 'phone',
+  '✅': 'check', '✔': 'check', '☑': 'check', '❌': 'x', '✖': 'x', '⏳': 'clock', '⌛': 'clock', '🕒': 'clock', '📷': 'camera', '📸': 'camera', '🖼': 'image', '📈': 'chart', '📊': 'chart', '🎮': 'game', '🕹': 'game', '💎': 'gem', '🎟': 'ticket', '🎫': 'ticket', '👑': 'crown',
+  '🔒': 'lock', '🔐': 'lock', '🔓': 'unlock', '⛔': 'ban', '🚫': 'ban', '⏸': 'pause', '🔥': 'flame', '🏆': 'trophy', '🥇': 'medal', '🥈': 'medal', '🥉': 'medal', '🏅': 'medal', '🌐': 'globe', '💳': 'card', '🎁': 'gift', '📅': 'calendar', '🔔': 'bell',
+  '✈': 'send', '📤': 'send', '📦': 'box', '⚠': 'alert', '❗': 'alert', 'ℹ': 'info', '✨': 'sparkle', '🎉': 'sparkle', '🔎': 'search', '🔍': 'search', '🛡': 'shield', '📜': 'doc', '📄': 'doc', '📝': 'doc', '⚙': 'gear', '➕': 'plus', '➖': 'minus', '🔄': 'refresh', '💬': 'chat', '🗑': 'trash', '🏪': 'store', '🔗': 'link', '🔑': 'key', '🚪': 'logout', '📋': 'copy' };
+const EMO_RE = /(\p{Extended_Pictographic}|[ℹ✔✖])(️|‍\p{Extended_Pictographic}|\p{Emoji_Modifier})*/gu;
+const SKIP_ICON = '.ann, #evpanel, #evfab, #wafab, input, textarea, select, option, script, style, .yi, .noicon';
+/** Cambia los emojis de un bloque por iconos de línea (solo en la tienda). Se puede llamar varias veces. */
+function iconize(root) {
+  if (!document.body.classList.contains('yx') || !root || !root.querySelectorAll && root.nodeType !== 3) return;
+  const nodes = [], w = document.createTreeWalker(root.nodeType === 3 ? root.parentNode : root, NodeFilter.SHOW_TEXT);
+  for (let n = w.nextNode(); n; n = w.nextNode()) if (EMO_RE.test(n.nodeValue)) { EMO_RE.lastIndex = 0; nodes.push(n); } else EMO_RE.lastIndex = 0;
+  for (const n of nodes) {
+    const p = n.parentElement; if (!p || p.closest(SKIP_ICON)) continue;
+    const frag = document.createDocumentFragment(), txt = n.nodeValue; let last = 0, m; EMO_RE.lastIndex = 0;
+    while ((m = EMO_RE.exec(txt))) {
+      frag.append(txt.slice(last, m.index));
+      const base = m[0].replace(/[️‍]/g, '').slice(0, 2), k = EMO[m[0].replace(/️/g, '')] || EMO[base] || EMO[[...base][0]];
+      if (k) frag.append(yIcon(k, ['🥇', '🥈', '🥉'].includes([...m[0]][0]) ? ['gold', 'silver', 'bronze'][['🥇', '🥈', '🥉'].indexOf([...m[0]][0])] : ''));
+      last = m.index + m[0].length;
+    }
+    frag.append(txt.slice(last).replace(/^\s{2,}/, ' '));
+    n.replaceWith(frag);
+  }
+}
+new MutationObserver(ms => { if (!document.body.classList.contains('yx')) return; for (const m of ms) for (const a of m.addedNodes) if (a.nodeType === 1 || a.nodeType === 3) iconize(a); })
+  .observe(document.documentElement, { childList: true, subtree: true, characterData: false });
+/** Carpeta que se abre y se cierra (recuerda si estaba abierta). */
+const FOLD_IC = [['google', 'google'], ['sesion', 'logout'], ['cuenta', 'user'], ['revendedor', 'hand'], ['venta', 'chart'], ['tienda', 'store'], ['telegram', 'send'], ['google', 'google'], ['contraseña', 'key'], ['sesion', 'logout'], ['sesión', 'logout'], ['verificación', 'shield'], ['dos pasos', 'shield'],
+  ['deposit', 'wallet'], ['depósito', 'receipt'], ['asistente', 'users'], ['saldo', 'wallet'], ['pago', 'card'], ['envía', 'send'], ['avisa', 'doc'], ['seguridad', 'shield']];
+function folder(title, ic, sub, open, ...kids) {
+  const key = 'fold:' + title; let st = open; try { const v = sessionStorage.getItem(key); if (v !== null) st = v === '1'; } catch {}
+  const d = el('details', { class: 'fold' }, el('summary', {}, el('span', { class: 'fic' }, yIcon(ic)), el('span', { class: 'ft' }, el('b', {}, title), sub ? el('small', {}, sub) : null), el('span', { class: 'fch' }, yIcon('plus'))), el('div', { class: 'fbody' }, ...kids));
+  d.open = !!st; d.addEventListener('toggle', () => { try { sessionStorage.setItem(key, d.open ? '1' : '0'); } catch {} });
+  return d;
+}
+/** Convierte las tarjetas con título de un bloque en carpetas (la primera abierta). */
+function foldify(root, subs = {}) {
+  let i = 0;
+  for (const c of [...root.children]) {
+    if (!c.classList || !c.classList.contains('card') || c.classList.contains('hero')) continue;
+    const h = c.querySelector(':scope > h2'); if (!h) continue;
+    const t = h.textContent.replace(EMO_RE, '').trim(), lc = t.toLowerCase(), ic = (FOLD_IC.find(([k]) => lc.includes(k)) || [0, 'doc'])[1];
+    h.remove(); c.classList.add('fcard');
+    const f = folder(t, ic, subs[t] || null, i++ === 0); c.before(f); f.querySelector('.fbody').append(c);
+  }
+}
+
 function decorate(root) {
   const MAP = [['hoy', '📅'], ['saldo en central', '🪙'], ['equipo', '🛡️'], ['sub-admin', '🛡️'], ['pedido', '📦'], ['revendedor', '👥'], ['cat', '🎮'], ['seguridad', '🔒'], ['registro', '📜'], ['ajuste', '⚙️'], ['venta', '📈'], ['fondo', '🏦'], ['cupo', '📊'], ['movimiento', '🕒'], ['usdt', '💲'], ['nuev', '➕'], ['telegram', '✈️'], ['google', '🔑'], ['tienda', '🏪'], ['depósit', '💳'], ['solicitud', '📝'], ['anuncio', '📢'], ['mantenimiento', '🛠️'], ['contraseña', '🔐'], ['cuenta', '👤'], ['ganancia', '💎'], ['reporte', '📈']];
   root.querySelectorAll('.card > h2, .rbox > h2').forEach(h => {
@@ -1144,7 +1250,9 @@ const hue = x => { let h = 0; for (const c of String(x)) h = (h * 31 + c.charCod
 const avatar2 = (name, big) => el('div', { class: 'av2' + (big ? ' big' : ''), style: `--h:${hue(name)}` }, String(name).trim().charAt(0).toUpperCase() || '?');
 const GAMEIC = [['free fire', '🔥'], ['mobile legends', '⚔️'], ['blood', '🩸'], ['call of duty', '🎯'], ['pubg', '🪖'], ['roblox', '🧱'], ['genshin', '✨'], ['clash', '🏰'], ['brawl', '💥'], ['fortnite', '🛡️'], ['honor', '👑'], ['netflix', '🎬'], ['spotify', '🎵']];
 /** Icono de juego (no hay imágenes en el catálogo): color propio por juego + emoji. */
-const gameBadge = (name, cls = '') => { const n = String(name).toLowerCase(), g = GAMEIC.find(([k]) => n.includes(k)); return el('div', { class: 'gb ' + cls, style: `--h:${hue(String(name).split(/[-–·]/)[0].trim())}` }, g ? g[1] : '💎'); };
+const gameBadge = (name, cls = '') => { const n = String(name).toLowerCase(), g = GAMEIC.find(([k]) => n.includes(k)), base = String(name).split(/[-–·]/)[0].trim();
+  if (document.body.classList.contains('yx')) return el('div', { class: 'gb mono ' + cls, style: `--h:${hue(base)}` }, base.split(/\s+/).filter(w => /^[\p{L}\d]/u.test(w)).slice(0, 2).map(w => w[0].toUpperCase()).join('') || '?');
+  return el('div', { class: 'gb ' + cls, style: `--h:${hue(base)}` }, g ? g[1] : '💎'); };
 const infoBar = (...kids) => el('div', { class: 'infobar' }, el('span', { class: 'ib' }, '!'), el('div', { class: 'ibt' }, ...kids), el('span', { class: 'brandchip' }, el('img', { src: 'logo.jpg', alt: '' }), el('b', {}, 'SHOP FAST')));
 const infoY = (...kids) => el('div', { class: 'infoy' }, el('span', { class: 'ib' }, 'i'), el('div', { class: 'ibt' }, ...kids));
 const CURIC = { usdt: () => el('i', { class: 'tcoin' }, '₮'), transfer: () => el('i', { class: 'ic' }, '🏛️'), mobile: () => el('i', { class: 'ic' }, '📱') };
