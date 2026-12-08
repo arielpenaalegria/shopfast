@@ -283,7 +283,7 @@ api('GET', '/api/public-config').then(cfg => {
   const p1 = el('input', { type: 'password', placeholder: 'Contraseña (8 o más)', autocomplete: 'new-password' });
   const p2 = el('input', { type: 'password', placeholder: 'Repite la contraseña', autocomplete: 'new-password' });
   const rm = el('div'), rb = el('button', {}, 'Crear cuenta');
-  const form = el('div', { class: 'hidden', style: 'margin-top:14px;text-align:left' }, el('h2', {}, 'Crear cuenta de revendedor'), em, p1, p2, rb, rm,
+  const form = el('div', { class: 'hidden', style: 'margin-top:14px;text-align:left' }, el('h2', {}, 'Crear cuenta'), el('div', { class: 'mut', style: 'margin:-4px 0 10px' }, 'Tu cuenta nace como cliente. Si quieres ser revendedor, lo pides desde tu cuenta.'), em, p1, p2, rb, rm,
     cfg.registration === 'approval' ? el('div', { class: 'mut', style: 'margin-top:8px' }, 'El administrador aprobará tu cuenta antes de que puedas entrar.') : null);
   rb.onclick = async () => {
     if (p1.value !== p2.value) return msg(rm, 'Las contraseñas no coinciden', 'err');
@@ -810,24 +810,30 @@ async function resellerView() {
       equiv.textContent = v > 0 ? `Se abonarán ${v.toLocaleString('es')} CUP a tu saldo ${CUR_LONG[method]}` : '';
     };
     const sendBtn = el('button', { class: 'big' }, 'Enviar solicitud');
+    // Clientes: número de transacción (transferencia) o teléfono de origen (saldo móvil), obligatorios
+    const txRef = el('input', { placeholder: 'Número de transacción (del comprobante)', maxlength: '60', autocomplete: 'off', 'aria-label': 'Número de transacción' });
+    const phone = el('input', { type: 'tel', inputmode: 'tel', placeholder: 'Teléfono desde el que enviaste (ej. 5355512345)', maxlength: '16', 'aria-label': 'Teléfono de origen' });
+    const extraF = CLI ? (method === 'transfer' ? txRef : phone) : null;
     sendBtn.onclick = () => {
       const v = Number(String(cupAmt.value).replace(',', '.'));
       if (!(v > 0)) return msg(reqBox, 'Escribe cuántos CUP enviaste.', 'err');
       if (!Number.isInteger(v)) return msg(reqBox, 'El monto en CUP debe ser un número entero (sin decimales).', 'err');
+      if (CLI && method === 'transfer' && txRef.value.trim().length < 4) return msg(reqBox, 'Escribe el número de transacción que sale en el comprobante.', 'err');
+      if (CLI && method === 'mobile' && phone.value.replace(/[^\d]/g, '').length < 8) return msg(reqBox, 'Escribe el teléfono desde el que enviaste el saldo.', 'err');
       if (!proof.get()) return msg(reqBox, 'Adjunta la foto o captura del comprobante para que el admin pueda confirmar el pago.', 'err');
-      submit(sendBtn, { method, amount_cup: String(v) }, 'Enviando… (subiendo la foto)');
+      submit(sendBtn, { method, amount_cup: String(v), tx_ref: txRef.value.trim(), phone: phone.value.trim() }, 'Enviando… (subiendo la foto)');
     };
     return el('div', {},
       card(`1. Envía por ${label} a:`, payInfo(info)),
       card('2. Avisa que ya pagaste',
         el('ol', { class: 'steps' }, el('li', {}, 'Escribe cuántos CUP enviaste.'), el('li', {}, 'Adjunta la captura o foto del comprobante.'), el('li', {}, `El admin lo confirma y se te abona en tu saldo ${CUR_LONG[method]}.`)),
-        el('div', { class: 'row' }, cupAmt), equiv, el('div', { class: 'row' }, note), proof.node,
+        el('div', { class: 'row' }, cupAmt), equiv, extraF ? el('div', { class: 'row' }, extraF) : null, el('div', { class: 'row' }, note), proof.node,
         el('div', { class: 'acts' }, sendBtn), reqBox));
   }
 
-  const ASIS = !!extra.assistant_of, PAR = !ASIS && extra.assistants > 0;
-  const tabs = [['recargar', '⚡', 'Recargar'], ['historial', '🧾', 'Historial'], ['ventas', '📈', 'Ventas'],
-    ASIS ? null : ['saldo', '💰', 'Saldo' + (reqs.some(r => r.status === 'pending') ? ' •' : '')], ['cuenta', '👤', 'Cuenta']].filter(Boolean);
+  const ASIS = !!extra.assistant_of, PAR = !ASIS && extra.assistants > 0, CLI = !!me.is_client, DPAUSE = !!(me.deposits && me.deposits.paused);
+  const tabs = [['recargar', '⚡', 'Recargar'], ['historial', '🧾', 'Historial'], CLI ? null : ['ventas', '📈', 'Ventas'],
+    ASIS ? null : ['saldo', '💰', (CLI ? 'Depósitos' : 'Saldo') + (reqs.some(r => r.status === 'pending') ? ' •' : '')], ['cuenta', '👤', 'Cuenta']].filter(Boolean);
   if (!tabs.some(t => t[0] === rtab)) rtab = 'recargar';
   const CUR_NAME = { usdt: 'USDT', transfer: 'Transf.', mobile: 'Saldo móvil' };
   const CUR_IC = { usdt: el('i', { class: 'dl' }, '$'), transfer: el('i', { class: 'ic' }, '🏛️'), mobile: el('i', { class: 'ic' }, '📱') };
@@ -843,7 +849,8 @@ async function resellerView() {
       if (!long) return el('div', { class: 'ann static' }, icon('shield', 'shield'), el('span', {}, me.announcement));
       return el('details', { class: 'ann' }, el('summary', {}, icon('shield', 'shield'), el('span', {}, lines[0]), el('em', {}, 'Ver todo')), el('div', { class: 'annb' }, me.announcement));
     })() : null,
-    el('div', { class: 'card hero' }, el('div', { class: 'heroh' }, el('span', {}, icon('wallet'), 'Mis saldos'), ASIS ? el('span', { class: 'asistag' }, '🤝 Asistente de ' + extra.assistant_of) : el('button', { onclick: () => { rtab = 'saldo'; resellerView(); } }, icon('plane'), 'Pedir saldo')),
+    el('div', { class: 'card hero' }, el('div', { class: 'heroh' }, el('span', {}, icon('wallet'), 'Mis saldos'), ASIS ? el('span', { class: 'asistag' }, '🤝 Asistente de ' + extra.assistant_of) : el('button', { onclick: () => { rtab = 'saldo'; resellerView(); } }, icon('plane'), CLI ? 'Depositar' : 'Pedir saldo')),
+      DPAUSE && rtab !== 'saldo' ? el('div', { class: 'msg warn', style: 'margin:0 0 10px' }, '⛔ ' + me.deposits.msg) : null,
       ASIS && extra.bal_locked ? el('div', { class: 'msg err', style: 'margin:0 0 10px' }, '🔒 Tu saldo está bloqueado por tu revendedor. No puedes hacer recargas hasta que lo desbloquee.') : null,
       el('div', { class: 'bal3' }, ...CURS.map(c => el('div', { class: 't-' + c }, el('span', {}, CUR_IC[c].cloneNode(true), CUR_NAME[c]),
         el('b', {}, c === 'usdt' ? Number(bal[c]).toFixed(2) : Math.round(bal[c]).toLocaleString('es')), el('small', {}, c === 'usdt' ? 'USDT' : 'CUP'))))),
@@ -964,7 +971,45 @@ async function resellerView() {
     }).catch(e => msg(abox, e.message, 'err'));
     put(out, card('Mis asistentes', abox)); reloadA();
   }
-  if (rtab === 'saldo') {
+  if (rtab === 'saldo' && CLI) {
+    // Panel de depósitos del cliente: saldo, resumen por estado, filtros y cada depósito con su referencia
+    const ST = { pending: ['⏳ Pendiente de verificación', 'pend'], approved: ['✅ Aprobado', 'okd'], rejected: ['❌ Rechazado', 'rej'] };
+    const cnt = k => reqs.filter(r => r.status === k).length;
+    let dfil = sessionStorage.getItem('dfil') || 'all';
+    const listBox = el('div', { class: 'deplist' });
+    const showOwn = async (r, b) => { b.disabled = true; try { const d = await api('GET', '/api/topup-image-own?id=' + r.id); if (d.image) { const v = el('div', { class: 'zoom', onclick: () => v.remove() }, el('img', { src: d.image, alt: 'Comprobante' })); document.body.append(v); } } catch (e) { alert(e.message); } b.disabled = false; };
+    const item = r => {
+      const [lbl, cls] = r.need_image ? ['📷 Falta una captura nueva', 'need'] : ST[r.status] || [r.status, ''];
+      const up = r.need_image && r.status === 'pending' ? (() => {
+        const pk = proofPicker(m => alert(m)), m = el('div'), b = el('button', { class: 'sm' }, 'Enviar captura nueva');
+        b.onclick = async () => { if (!pk.get()) return msg(m, 'Elige la foto primero.', 'err'); b.disabled = true; try { await api('POST', '/api/topup-requests/recapture', { id: r.id, image: pk.get() }); flash = ['Captura nueva enviada. Tu depósito sigue en verificación.', 'ok']; resellerView(); } catch (e) { msg(m, e.message, 'err'); b.disabled = false; } };
+        return el('div', { class: 'depup' }, pk.node, el('div', { class: 'acts' }, b), m);
+      })() : null;
+      return el('div', { class: 'depi ' + cls },
+        el('div', { class: 'deph' }, el('span', { class: 'depref' }, r.ref || '#' + r.id), el('span', { class: 'depst ' + cls }, lbl)),
+        el('div', { class: 'depamt' }, (r.approved ?? r.chain_amount ?? r.amount) == null ? '—' : money(r.approved ?? r.chain_amount ?? r.amount, r.currency), el('small', {}, ' · ' + (METHOD_L[r.method] || 'USDT'))),
+        el('div', { class: 'mut' }, r.created_at + (r.tx_ref ? ' · Transacción ' + r.tx_ref : '') + (r.phone ? ' · Desde ' + r.phone : '')),
+        r.status === 'pending' && r.pay_amount ? el('div', { class: 'mut' }, '⏳ Esperando tu envío de ' + r.pay_amount + ' USDT · vence ' + (r.expires_at || '')) : null,
+        r.admin_note && r.status !== 'approved' ? el('div', { class: 'depwhy' }, (r.status === 'rejected' ? 'Motivo: ' : '') + r.admin_note) : null,
+        up, r.has_image ? el('div', { class: 'acts' }, el('button', { class: 'sec sm', onclick: e => showOwn(r, e.target) }, '🖼 Ver mi captura')) : null);
+    };
+    const paint = () => {
+      const l = reqs.filter(r => dfil === 'all' || (dfil === 'need' ? r.need_image && r.status === 'pending' : r.status === dfil));
+      listBox.replaceChildren(...(l.length ? l.map(item) : [el('div', { class: 'mut', style: 'padding:8px' }, 'No hay depósitos en esta lista.')]));
+      chipBox.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.k === dfil));
+    };
+    const chipBox = el('div', { class: 'chips' }, ...[['all', 'Todos'], ['pending', `Pendientes (${cnt('pending')})`], ['approved', `Aprobados (${cnt('approved')})`], ['rejected', `Rechazados (${cnt('rejected')})`]]
+      .concat(reqs.some(r => r.need_image && r.status === 'pending') ? [['need', '📷 Falta captura']] : []).map(([k, l]) => el('button', { class: 'chip', 'data-k': k, onclick: () => { dfil = k; try { sessionStorage.setItem('dfil', k); } catch {} paint(); } }, l)));
+    put(out, box,
+      el('div', { class: 'depsum' }, ...[['pending', '⏳', 'Pendientes'], ['approved', '✅', 'Aprobados'], ['rejected', '❌', 'Rechazados']].map(([k, i, l]) => el('div', { class: 'ds ' + k }, el('span', {}, i), el('b', {}, String(cnt(k))), el('small', {}, l)))),
+      DPAUSE ? card('Depósitos en pausa', el('div', { class: 'msg warn' }, me.deposits.msg)) : el('div', {},
+        methods.length > 1 ? el('div', { class: 'chips', style: 'margin-bottom:12px' }, ...methods.map(([k, l]) =>
+          el('button', { class: 'chip' + (depMethod === k ? ' on' : ''), onclick: () => { depMethod = k; try { sessionStorage.setItem('depM', k); } catch {} resellerView(); } }, l + (susp[k] ? ' ⏸' : '')))) : null,
+        methods.length ? (susp[depMethod] ? card('Pagos en pausa', el('div', { class: 'msg warn' }, 'Los pagos por ' + METHOD_L[depMethod] + ' están suspendidos por ahora. Usa otro método.')) : depositForm(depMethod)) : card('Depositar', el('div', { class: 'mut' }, 'Todavía no hay métodos de pago configurados.'))),
+      card('Mis depósitos', chipBox, listBox));
+    paint();
+  }
+  if (rtab === 'saldo' && !CLI) {
     // Sub-pestañas: 3 métodos de depósito
     put(out, box,
       methods.length > 1 ? el('div', { class: 'chips', style: 'margin-bottom:12px' }, ...methods.map(([k, l]) =>
@@ -980,7 +1025,12 @@ async function resellerView() {
         el('div', { class: 'r' }, el('div', {}, (r.approved ?? r.chain_amount ?? r.amount) == null ? '—' : money(r.approved ?? r.chain_amount ?? r.amount, r.currency)), tag(r.status, REQ))))) : el('div', { class: 'mut' }, 'No has pedido saldo todavía.')));
   }
   if (rtab === 'cuenta') {
-    put(out, card('Mi cuenta', el('div', {}, 'Usuario: ', el('b', {}, me.username)), ASIS ? el('div', { class: 'mut', style: 'margin-top:6px' }, '🤝 Eres asistente de ' + extra.assistant_of + '. Él te pasa el saldo.') : null), ASIS ? null : storeCard(extra), googleCard(), telegramCard(extra, resellerView) || card('Avisos por Telegram', el('div', { class: 'mut' }, 'El administrador todavía no activó los avisos por Telegram.')), ...accountCards(false));
+    put(out, card('Mi cuenta', el('div', {}, 'Usuario: ', el('b', {}, me.username)), ASIS ? el('div', { class: 'mut', style: 'margin-top:6px' }, '🤝 Eres asistente de ' + extra.assistant_of + '. Él te pasa el saldo.') : null,
+      CLI ? el('div', { class: 'mut', style: 'margin-top:6px' }, '🛒 Cuenta de cliente') : null),
+      CLI ? card('¿Quieres ser revendedor?', me.reseller_request ? el('div', { class: 'msg ok' }, '✓ Solicitud enviada. El administrador la revisará.')
+        : el('div', {}, el('div', { class: 'mut', style: 'margin-bottom:8px' }, 'Los revendedores compran a precio más bajo para revender. El administrador aprueba cada solicitud.'),
+          el('button', { onclick: async e => { e.target.disabled = true; try { await api('POST', '/api/reseller-request', {}); flash = ['Solicitud enviada. Te avisamos cuando la revisen.', 'ok']; resellerView(); } catch (err) { alert(err.message); e.target.disabled = false; } } }, '🙋 Quiero ser revendedor'))) : null,
+      ASIS || CLI ? null : storeCard(extra), googleCard(), telegramCard(extra, resellerView) || card('Avisos por Telegram', el('div', { class: 'mut' }, 'El administrador todavía no activó los avisos por Telegram.')), ...accountCards(false));
   }
   // Refresco automático mientras haya algo en curso, pero sin borrar lo que el revendedor está escribiendo
   if (orders.some(o => ['pending', 'processing', 'unknown'].includes(o.status)) || reqs.some(r => r.status === 'pending')) {
@@ -1088,14 +1138,14 @@ async function adminView() {
   const sect = t => el('div', { class: 'sect' }, t);
   const act = (label, fn, cls = 'sec') => el('button', { class: cls + ' sm', onclick: async () => { try { await fn(); await adminView(); } catch (e) { if (e.message !== 'Cancelado') alert(e.message); } } }, label);
   const pending = can('pedidos') ? cnt.unknown_orders || 0 : 0, preq = can('saldo') ? cnt.pending_reqs || 0 : 0;
-  const pend = users.filter(u => u.pending).length;
+  const pend = users.filter(u => u.pending).length + (cnt.reseller_requests || 0);
   const tSaldo = ['saldo', 'Saldo' + (preq ? ` (${preq})` : '')], tPed = ['pedidos', 'Pedidos' + (pending ? ` (${pending})` : '')], tRev = ['revendedores', 'Revendedores' + (pend ? ` (${pend})` : '')];
-  const tFondos = ['fondos', 'Fondos'];
-  const tabs = OWN ? [['resumen', 'Resumen'], tSaldo, tFondos, tPed, ['reportes', 'Ventas'], tRev, ['catalogo', 'Catálogo'], ['equipo', 'Equipo'], ['registro', 'Registro'], ['seguridad', ME.totp ? '🔒 Seguridad' : '⚠️ Seguridad'], ['ajustes', 'Ajustes']]
-    : [can('saldo') && tSaldo, can('saldos') && tFondos, can('pedidos') && tPed, can('revendedores') && tRev, ['cuenta', 'Mi cuenta']].filter(Boolean);
+  const tFondos = ['fondos', 'Fondos'], vq = (cnt.client_reqs || 0) + (cnt.found_usdt || 0), tVer = ['verificar', 'Verificar depósitos' + (vq ? ` (${vq})` : '')];
+  const tabs = OWN ? [['resumen', 'Resumen'], tVer, tSaldo, tFondos, tPed, ['reportes', 'Ventas'], tRev, ['margenes', 'Márgenes y precios'], ['catalogo', 'Catálogo'], ['equipo', 'Equipo'], ['registro', 'Registro'], ['seguridad', ME.totp ? '🔒 Seguridad' : '⚠️ Seguridad'], ['ajustes', 'Ajustes']]
+    : [can('saldo') && tVer, can('saldo') && tSaldo, can('saldos') && tFondos, can('pedidos') && tPed, can('revendedores') && tRev, ['cuenta', 'Mi cuenta']].filter(Boolean);
   if (!tabs.some(t => t[0] === tab)) { tab = tabs[0][0]; if (tab === 'cuenta' && can('saldo')) tab = 'saldo'; }
   { // Inicio: botones de 2 en 2. En cada sección: barra con su título y botón de casa para volver al menú.
-    const IC = { resumen: '📊', saldo: '💰', fondos: '🏦', pedidos: '📦', reportes: '📈', revendedores: '👥', catalogo: '🎮', equipo: '🧑‍💼', registro: '📜', ajustes: '⚙️', cuenta: '👤' };
+    const IC = { verificar: '🔎', margenes: '💹', resumen: '📊', saldo: '💰', fondos: '🏦', pedidos: '📦', reportes: '📈', revendedores: '👥', catalogo: '🎮', equipo: '🧑‍💼', registro: '📜', ajustes: '⚙️', cuenta: '👤' };
     const split = ([k, l]) => IC[k] ? [IC[k], l] : [String(l).split(' ')[0], String(l).split(' ').slice(1).join(' ')];
     const go = k => { tab = k; adminView(); window.scrollTo(0, 0); };
     if (tab === tabs[0][0]) put(out, el('div', { class: 'navgrid' }, ...tabs.map(t => { const [i, l] = split(t); return el('button', { class: t[0] === tab ? 'on' : '', onclick: () => go(t[0]) }, el('span', { class: 'ti' }, i), l); })));
@@ -1211,11 +1261,11 @@ async function adminView() {
           el('div', { class: 'acts' }, act('✔ Siguen vigentes', () => api('POST', '/api/admin/rates-confirm', {}), 'sec')));
       })(),
       (() => {
-        const S = st.settings, mode = el('select', {}, ...[['approval', 'Abierto, con mi aprobación'], ['open', 'Abierto, sin aprobación'], ['off', 'Cerrado (solo yo creo cuentas)']]
-          .map(([v, l]) => el('option', { value: v, selected: S.registration === v ? '' : null }, l)));
-        return card('Registro de revendedores', el('div', { class: 'mut', style: 'margin-bottom:8px' }, 'Tus revendedores pueden crearse una cuenta con su correo en ' + location.origin + '. Las cuentas nuevas nacen con el margen general de arriba (' + S.default_markup + '%).'),
+        const S = st.settings, mode = el('select', {}, ...[['open', 'Libre: cualquiera se crea cuenta de cliente'], ['approval', 'Con mi aprobación'], ['off', 'Cerrado (solo yo creo cuentas)']]
+          .map(([v, l]) => el('option', { value: v, selected: S.client_signup === v ? '' : null }, l)));
+        return card('Registro de cuentas', el('div', { class: 'mut', style: 'margin-bottom:8px' }, 'Cualquiera puede crearse una cuenta en ' + location.origin + ' y nace como CLIENTE (precio de clientes). Para ser revendedor lo pide desde su cuenta y tú lo apruebas en Revendedores.'),
           el('div', { class: 'row' }, mode),
-          el('div', { class: 'acts' }, act('Guardar', () => api('POST', '/api/admin/settings', { registration: mode.value }), '')));
+          el('div', { class: 'acts' }, act('Guardar', () => api('POST', '/api/admin/settings', { client_signup: mode.value }), '')));
       })(),
       OWN ? (() => {
         const bx = el('div', {}, el('div', { class: 'mut' }, 'Cargando…'));
@@ -1336,6 +1386,74 @@ async function adminView() {
         st.webhooks ? el('div', { class: 'acts' }, el('button', { class: 'sec sm', onclick: async () => { try { await api('POST', '/api/admin/webhook-test', {}); msg(note, 'Prueba enviada. Recarga en unos segundos.', 'ok'); } catch (e) { msg(note, e.message, 'err'); } } }, 'Enviar aviso de prueba')) : null, note));
   }
 
+  if (tab === 'verificar' && can('saldo')) {
+    let vk = sessionStorage.getItem('vk') || 'client', vs = sessionStorage.getItem('vs') || 'pending';
+    const [ds, list] = await Promise.all([api('GET', '/api/admin/deposit-state'), api('GET', `/api/admin/topup-requests?limit=200&kind=${vk === 'all' ? '' : vk}${vs === 'found' ? '&found=1&status=pending' : vs === 'all' ? '' : '&status=' + vs}`)]);
+    // ---- ESTADO DE LOS DEPÓSITOS
+    const MODES = [['auto', '⚡ Automático', 'USDT se abona solo. Transferencia y saldo móvil llegan como solicitudes para revisar.'], ['manual', '✋ Manual', 'Nada se abona sin tu revisión. Los pagos USDT detectados quedan para aprobar.'], ['paused', '⛔ Pausado', 'No se reciben depósitos nuevos ni se abona nada. Los pendientes se conservan.']];
+    const stateCard = card('ESTADO DE LOS DEPÓSITOS',
+      el('div', { class: 'dmodes' }, ...MODES.map(([k, l, d]) => el('button', { class: 'dmode ' + k + (ds.mode === k ? ' on' : ''), disabled: !OWN || ds.mode === k ? '' : null, onclick: async () => {
+        if (!confirm(`¿Poner los depósitos en modo ${l.replace(/^\S+\s/, '').toUpperCase()}?\n\n${d}`)) return;
+        try { await api('POST', '/api/admin/deposit-mode', { mode: k }); adminView(); } catch (e) { alert(e.message); } } }, el('b', {}, l), el('small', {}, d)))),
+      ds.safety && ds.safety.on ? el('div', { class: 'safety' }, el('b', {}, '🛑 MODO SEGURIDAD activo'), el('div', {}, ds.safety.reason || ''), el('div', { class: 'mut' }, 'Desde ' + String(ds.safety.at || '').replace('T', ' ').slice(0, 16) + ' UTC. Los abonos automáticos están detenidos: los pagos detectados quedan para que los apruebes.'),
+        OWN ? el('div', { class: 'acts' }, el('button', { class: 'grn', onclick: async e => { e.target.disabled = true; try { await api('POST', '/api/admin/deposit-safety-clear', {}); alert('Servicios comprobados. Abonos automáticos reactivados.'); adminView(); } catch (err) { alert(err.message); e.target.disabled = false; } } }, '🔄 Comprobar servicios y reactivar')) : null)
+        : el('div', { class: 'mut', style: 'margin-top:8px' }, ds.bsc ? (ds.auto_credit ? '✅ USDT automático funcionando.' : 'USDT: los pagos detectados esperan tu aprobación.') + (ds.last_scan_error ? ' · Último error de la red: ' + ds.last_scan_error : '') : '⚠️ USDT automático no está configurado en el servidor.'),
+      ds.found ? el('div', { class: 'msg warn', style: 'margin-top:8px' }, `🔎 ${ds.found} pago${ds.found === 1 ? '' : 's'} USDT detectado${ds.found === 1 ? '' : 's'} esperando aprobación.`) : null);
+    // ---- filtros
+    const chip = (cur, k, l, key) => el('button', { class: 'chip' + (cur === k ? ' on' : ''), onclick: () => { try { sessionStorage.setItem(key, k); } catch {} adminView(); } }, l);
+    const filters = el('div', {}, el('div', { class: 'chips' }, chip(vk, 'client', '🛒 Clientes', 'vk'), chip(vk, 'reseller', '👥 Revendedores', 'vk'), chip(vk, 'all', 'Todos', 'vk')),
+      el('div', { class: 'chips', style: 'margin-top:6px' }, chip(vs, 'pending', '⏳ Pendientes', 'vs'), chip(vs, 'found', '🔎 USDT detectados', 'vs'), chip(vs, 'approved', '✅ Aprobados', 'vs'), chip(vs, 'rejected', '❌ Rechazados', 'vs'), chip(vs, 'all', 'Todos', 'vs')));
+    // ---- tarjetas
+    const SL = { pending: ['⏳ Pendiente de verificación', 'pend'], approved: ['✅ Aprobado', 'okd'], rejected: ['❌ Rechazado', 'rej'] };
+    const vcard = r => {
+      const holder = el('div', { class: 'vimg' }), [lbl, cls] = r.verify === 'found' && r.status === 'pending' ? ['🔎 USDT detectado: aprobar', 'found'] : r.need_image && r.status === 'pending' ? ['📷 Esperando captura nueva', 'need'] : SL[r.status] || [r.status, ''];
+      const loadImg = async b => { b.disabled = true; try { const d = await api('GET', '/api/admin/topup-image?id=' + r.id); if (!d.image) return holder.replaceChildren(el('div', { class: 'mut' }, 'Sin imagen'));
+        const im = el('img', { src: d.image, alt: 'Comprobante ' + r.ref }); im.onclick = () => { const v = el('div', { class: 'zoom', onclick: () => v.remove() }, el('img', { src: d.image, alt: 'Comprobante' })); document.body.append(v); };
+        holder.replaceChildren(im, el('div', { class: 'mut' }, 'Toca la captura para verla en grande.')); b.remove(); } catch (e) { alert(e.message); b.disabled = false; } };
+      const rows = [['Cliente', r.username], ['Método', METHOD_L[r.method] || 'USDT'], ['Cantidad declarada', r.amount == null ? '—' : money(r.amount, r.currency)],
+        r.chain_amount != null ? ['Recibido en BSC', money(r.chain_amount, 'usdt') + (r.chain_from ? ' desde ' + r.chain_from.slice(0, 8) + '…' : '')] : null,
+        r.tx_ref ? ['N.º de transacción', r.tx_ref] : null, r.phone ? ['Teléfono de origen', r.phone] : null, r.tx_hash ? ['Hash', r.tx_hash.slice(0, 14) + '…'] : null,
+        ['Fecha', r.created_at], r.decided_at ? ['Revisado', r.decided_at + (r.decided_by ? ' por ' + r.decided_by : '')] : null, r.note ? ['Nota', r.note] : null].filter(Boolean);
+      const acts = r.status === 'pending' ? el('div', { class: 'acts' },
+        act('✅ Aprobar', async () => {
+          const def = r.chain_amount ?? r.amount, v = prompt(`APROBAR ${r.ref} de ${r.username}\n\n⚠ Antes de aprobar confirma que el dinero LLEGÓ de verdad (la captura sola no lo prueba).\n\nMonto a abonar (${r.currency === 'usdt' ? 'USDT' : 'CUP'}):`, def == null ? '' : String(def));
+          if (v === null) throw new Error('Cancelado');
+          await api('POST', '/api/admin/topup-decide', { id: r.id, approve: true, amount: v.replace(',', '.') });
+        }, 'grn'),
+        act('❌ Rechazar', async () => { const m = prompt(`Motivo del rechazo de ${r.ref} (lo verá el cliente):`); if (m === null) throw new Error('Cancelado'); if (!m.trim()) throw new Error('Escribe el motivo.'); await api('POST', '/api/admin/topup-decide', { id: r.id, approve: false, note: m.trim() }); }, 'red'),
+        r.method !== 'usdt' && !r.need_image ? act('📷 Pedir nueva captura', async () => { const m = prompt('¿Qué le falta a la captura? (lo verá el cliente)', 'La captura no se ve bien. Manda otra donde se lea el monto y la fecha.'); if (m === null) throw new Error('Cancelado'); await api('POST', '/api/admin/topup-recapture', { id: r.id, note: m }); }, 'sec') : null) : null;
+      return el('div', { class: 'vcard ' + cls },
+        el('div', { class: 'vh' }, el('span', { class: 'depref' }, r.ref), r.is_client ? el('span', { class: 'tag asis' }, '🛒 Cliente') : el('span', { class: 'tag' }, '👥 Revendedor'), el('span', { class: 'depst ' + cls }, lbl)),
+        el('div', { class: 'vrows' }, ...rows.map(([k, v]) => el('div', {}, el('span', {}, k), el('b', {}, v)))),
+        r.admin_note ? el('div', { class: 'depwhy' }, r.admin_note) : null,
+        r.has_image ? el('div', {}, holder, el('button', { class: 'sec sm', onclick: e => loadImg(e.target) }, '🖼 Ver captura')) : null, acts);
+    };
+    put(out, stateCard,
+      card('Verificar depósitos', el('div', { class: 'msg warn', style: 'margin-bottom:10px' }, '⚠ Una captura NO prueba que el dinero llegó. Antes de aprobar, revisa que el ingreso esté en tu banco o en tu saldo.'),
+        filters, el('div', { class: 'vlist' }, ...(list.length ? list.map(vcard) : [el('div', { class: 'mut', style: 'padding:10px' }, 'No hay depósitos en esta lista.')]))));
+  }
+  if (tab === 'margenes' && OWN) {
+    const m = await api('GET', '/api/admin/margins');
+    const cIn = el('input', { type: 'number', inputmode: 'decimal', min: '0', max: '300', step: 'any', value: String(m.client_markup), 'aria-label': 'Margen de clientes' });
+    const rIn = el('input', { type: 'number', inputmode: 'decimal', min: '0', max: '100', step: 'any', value: String(m.reseller_markup), 'aria-label': 'Margen de revendedores' });
+    const sg = el('select', { 'aria-label': 'Registro de clientes' }, ...[['open', 'Libre: cualquiera se crea cuenta de cliente'], ['approval', 'Con aprobación: tú apruebas cada cliente'], ['off', 'Cerrado: nadie se registra solo']].map(([v, l]) => el('option', { value: v, selected: m.client_signup === v ? '' : null }, l)));
+    const mm = el('div'), tb = el('div', { class: 'mtable' });
+    const paintT = () => {
+      const c = Number(cIn.value) || 0, r = Number(rIn.value) || 0, pc = (x, p) => Math.ceil(x * (1 + p / 100) * 100) / 100;
+      tb.replaceChildren(el('div', { class: 'mt h' }, el('span', {}, 'Producto'), el('span', {}, 'Costo'), el('span', {}, 'Revendedor'), el('span', {}, 'Cliente')),
+        ...m.products.map(p => { const rv = p.fixed && p.fixed > p.cost ? p.fixed : pc(p.cost, r), cl = Math.max(pc(p.cost, c), rv);
+          return el('div', { class: 'mt' }, el('span', {}, p.name), el('span', {}, p.cost.toFixed(2)), el('span', {}, rv.toFixed(2) + (p.fixed ? ' 🔒' : '')), el('b', {}, cl.toFixed(2))); }));
+    };
+    cIn.oninput = paintT; rIn.oninput = paintT; paintT();
+    put(out, card('Márgenes y precios', el('div', { class: 'mut', style: 'margin-bottom:10px' }, 'Los precios se calculan solos: costo del proveedor + margen. Cambiar un margen no toca los costos ni el margen del otro grupo.'),
+      el('div', { class: 'row' }, el('label', { class: 'fld' }, '🛒 Margen de clientes normales (%)', cIn), el('label', { class: 'fld' }, '👥 Margen de revendedores (%)', rIn)),
+      el('div', { class: 'mut', style: 'margin:6px 0' }, `El margen de revendedores se aplica a todos menos a los ${m.manual_resellers} con margen manual. El cliente nunca paga menos que el revendedor.`),
+      el('label', { class: 'fld' }, 'Registro de clientes', sg), mm,
+      el('div', { class: 'acts' }, el('button', { onclick: async e => { e.target.disabled = true;
+        try { const d = await api('POST', '/api/admin/margins', { client_markup: cIn.value, reseller_markup: rIn.value, client_signup: sg.value }); msg(mm, '✔ Guardado.' + (d.applied ? ` Margen nuevo aplicado a ${d.applied} revendedor${d.applied === 1 ? '' : 'es'}.` : ''), 'ok'); }
+        catch (err) { msg(mm, err.message, 'err'); } e.target.disabled = false; } }, 'Guardar márgenes'))),
+      card('Vista previa de precios (USDT)', el('div', { class: 'mut', style: 'margin-bottom:8px' }, 'Se actualiza mientras escribes. 🔒 = precio fijo de revendedor.'), tb));
+  }
   if (tab === 'saldo') {
     const [dep, unmatched] = await Promise.all([api('GET', '/api/deposit-info'), api('GET', '/api/admin/usdt-unmatched').catch(() => [])]);
     const showImg = async (r, holder, b) => {
@@ -1520,29 +1638,33 @@ async function adminView() {
     const defM = OWN ? Number(st.settings.default_markup ?? 10) : 0;
     const nu = { u: el('input', { placeholder: 'Usuario', autocomplete: 'off', 'aria-label': 'Usuario' }), p: el('input', { placeholder: 'Contraseña (8+)', type: 'password', autocomplete: 'new-password', 'aria-label': 'Contraseña' }),
       m: el('input', { placeholder: 'Margen %', type: 'number', inputmode: 'decimal', step: 'any', value: String(defM), 'aria-label': 'Margen %' }),
-      par: resellerPicker(users.filter(u => !u.parent_id && !u.pending)) };
+      par: resellerPicker(users.filter(u => !u.parent_id && !u.pending && !u.is_client)),
+      kind: el('select', { 'aria-label': 'Tipo' }, el('option', { value: 'reseller' }, '👥 Revendedor'), el('option', { value: 'client' }, '🛒 Cliente normal')) };
     const create = el('button', {}, 'Crear cuenta');
     create.onclick = async () => {
-      try { await api('POST', '/api/admin/users', { username: nu.u.value, password: nu.p.value, markup_pct: nu.m.value.replace(',', '.'), parent_id: OWN && nu.par.value ? Number(nu.par.value) : undefined }); adminView(); }
+      try { await api('POST', '/api/admin/users', { username: nu.u.value, password: nu.p.value, markup_pct: nu.m.value.replace(',', '.'), parent_id: OWN && nu.par.value && nu.kind.value !== 'client' ? Number(nu.par.value) : undefined, kind: nu.kind.value }); adminView(); }
       catch (e) { msg(note, e.message, 'err'); }
     };
     const usersBox = el('div');
     const balOf = u => u.balances || { usdt: u.balance };
     const hasBal = u => CURS.some(c => (balOf(u)[c] || 0) > 0);
     const matchU = r => !userQuery.trim() || String(r.username).toLowerCase().includes(userQuery.trim().toLowerCase());
-    const FILT = { all: () => true, bal: hasBal, nobal: u => !hasBal(u), off: u => !u.active };
-    const FL = [['all', '👥 Todos'], ['bal', '✅ Con saldo'], ['nobal', '❌ Sin saldo'], ['off', '🚫 Desactivados']];
+    const FILT = { all: () => true, res: u => !u.is_client, cli: u => u.is_client, req: u => u.reseller_request, bal: hasBal, nobal: u => !hasBal(u), off: u => !u.active };
+    const FL = [['all', '👥 Todos'], ['res', '🏪 Revendedores'], ['cli', '🛒 Clientes'], ['req', '🙋 Quieren ser revendedor'], ['bal', '✅ Con saldo'], ['nobal', '❌ Sin saldo'], ['off', '🚫 Desactivados']];
     /** Una tarjeta por revendedor: quién es, cuánto tiene en cada saldo y las acciones, sin amontonar botones. */
     const rbox = r => {
       const b = balOf(r);
       return el('div', { class: 'rbox' + (r.active ? '' : ' off') },
         el('div', { class: 'rhead' }, avatar2(r.username, true),
           el('div', { style: 'min-width:0;flex:1' }, el('div', { class: 'rname' }, r.username), el('div', { class: 'stt ' + (r.active ? 'on' : 'off') }, r.active ? 'Activo' : 'Desactivado'),
-            el('div', { class: 'tags' }, r.parent ? el('span', { class: 'tag asis' }, '🤝 Asistente de ' + r.parent) : null, r.assistants ? el('span', { class: 'tag asis' }, `👥 ${r.assistants} asistente${r.assistants === 1 ? '' : 's'}`) : null, r.bal_locked ? el('span', { class: 'tag off' }, '🔒 Saldo bloqueado') : null, r.deposit_block ? el('span', { class: 'tag off' }, '⛔ Depósitos bloqueados') : null,
-              OWN && !r.parent ? el('span', { class: 'tag ' + (r.markup_manual ? 'manual' : 'auto') }, `Margen ${r.markup_pct}% · ${r.markup_manual ? '🔒 manual' : 'general'}`) : null,
+            el('div', { class: 'tags' }, r.is_client ? el('span', { class: 'tag cli' }, '🛒 Cliente') : null, r.reseller_request ? el('span', { class: 'tag req' }, '🙋 Pidió ser revendedor') : null, r.parent ? el('span', { class: 'tag asis' }, '🤝 Asistente de ' + r.parent) : null, r.assistants ? el('span', { class: 'tag asis' }, `👥 ${r.assistants} asistente${r.assistants === 1 ? '' : 's'}`) : null, r.bal_locked ? el('span', { class: 'tag off' }, '🔒 Saldo bloqueado') : null, r.deposit_block ? el('span', { class: 'tag off' }, '⛔ Depósitos bloqueados') : null,
+              OWN && !r.parent && !r.is_client ? el('span', { class: 'tag ' + (r.markup_manual ? 'manual' : 'auto') }, `Margen ${r.markup_pct}% · ${r.markup_manual ? '🔒 manual' : 'general'}`) : null,
               null))),
         el('div', { class: 'tiles tiles2' }, ...CURS.map(c => el('div', { class: 'tile' + ((b[c] || 0) > 0 ? '' : ' zero') }, el('span', {}, CURIC[c](), CURN[c]),
           el('b', {}, fmtC(b[c], c))))),
+        OWN && r.reseller_request ? el('div', { class: 'reqbar' }, el('span', {}, '🙋 Quiere ser revendedor'),
+          act('✔ Aprobar', async () => { if (!confirm(`¿Hacer revendedor a ${r.username}? Pasará a comprar con el margen de revendedores.`)) throw new Error('Cancelado'); await api('POST', '/api/admin/client-kind', { user_id: r.id, to: 'reseller' }); }, 'grn'),
+          act('✖ No', () => api('POST', '/api/admin/client-kind', { user_id: r.id, to: 'deny' }), 'sec')) : null,
         el('div', { class: 'acts', style: 'margin-top:0' },
           can('ajustar') ? act('± Agregar / quitar saldo', () => adjust(r), '') : null,
           act(r.deposit_block ? '✔ Permitir depósitos' : '⛔ Bloquear depósitos', () => api('POST', '/api/admin/user-update', { user_id: r.id, deposit_block: !r.deposit_block }), 'sec'),
@@ -1552,10 +1674,12 @@ async function adminView() {
             act('Cambiar margen', async () => { const a = prompt(`Margen % para ${r.username}.\nQuedará como MANUAL 🔒: el cambio general ya no lo toca.`, r.markup_pct); if (a !== null && a.trim() !== '') await api('POST', '/api/admin/user-update', { user_id: r.id, markup_pct: a.replace(',', '.') }); }),
             r.markup_manual ? act('Margen: volver a automático', () => api('POST', '/api/admin/user-update', { user_id: r.id, markup_auto: true })) : null,
             act('Cambiar clave', async () => { const a = prompt('Nueva contraseña (8+):'); if (a) await api('POST', '/api/admin/user-update', { user_id: r.id, password: a }); }),
+            r.is_client ? act('🏪 Hacer revendedor', async () => { if (!confirm(`¿Hacer revendedor a ${r.username}?`)) throw new Error('Cancelado'); await api('POST', '/api/admin/client-kind', { user_id: r.id, to: 'reseller' }); })
+              : !r.parent && !r.assistants ? act('🛒 Pasar a cliente', async () => { if (!confirm(`${r.username} pasará a comprar con el precio de CLIENTES (más alto). ¿Seguir?`)) throw new Error('Cancelado'); await api('POST', '/api/admin/client-kind', { user_id: r.id, to: 'client' }); }) : null,
             r.parent ? act('Quitar de asistente', async () => { if (!confirm(`${r.username} dejará de ser asistente de ${r.parent} y será un revendedor normal (con su propio margen y pidiendo saldo). ¿Seguir?`)) throw new Error('Cancelado'); await api('POST', '/api/admin/user-update', { user_id: r.id, parent_id: 0 }); })
-              : r.assistants ? null : el('button', { type: 'button', class: 'sec', onclick: () => {
+              : r.assistants || r.is_client ? null : el('button', { type: 'button', class: 'sec', onclick: () => {
                 const m = el('div'), close = () => ov.remove();
-                const pk = resellerPicker(users.filter(u => !u.parent_id && !u.pending && u.id !== r.id), async id => {
+                const pk = resellerPicker(users.filter(u => !u.parent_id && !u.pending && !u.is_client && u.id !== r.id), async id => {
                   if (!id) return;
                   const p = users.find(u => String(u.id) === id);
                   if (!confirm(`¿${r.username} será asistente de ${p.username}?`)) return;
@@ -1582,10 +1706,11 @@ async function adminView() {
     sq.addEventListener('input', () => { userQuery = sq.value; renderUsers(); });
     const searchBar = el('div', { class: 'search' }, el('span', { class: 'lupa', 'aria-hidden': 'true' }, '🔍'), sq,
       el('button', { type: 'button', class: 'ghost clr', title: 'Borrar', onclick: () => { sq.value = ''; userQuery = ''; renderUsers(); sq.focus(); } }, '✕'));
-    put(out, el('details', { class: 'card newrev', open: users.length ? null : '' }, el('summary', {}, el('h2', { style: 'margin:0' }, '➕ Nuevo revendedor'), el('span', { class: 'chev', style: 'margin-left:auto' }, '›')),
+    put(out, el('details', { class: 'card newrev', open: users.length ? null : '' }, el('summary', {}, el('h2', { style: 'margin:0' }, '➕ Nueva cuenta'), el('span', { class: 'chev', style: 'margin-left:auto' }, '›')),
       el('div', { style: 'margin-top:12px' }, el('div', { class: 'row' }, nu.u, nu.p),
         OWN ? el('div', { class: 'row' }, el('label', { class: 'fld' }, `Margen % (general: ${defM}%)`, nu.m)) : null,
-        OWN ? el('div', { class: 'row' }, el('label', { class: 'fld' }, 'Tipo de cuenta: busca el revendedor si es un asistente (compra a su precio y recibe saldo solo de él)', nu.par.node)) : null,
+        OWN ? el('div', { class: 'row' }, el('label', { class: 'fld' }, 'Tipo de cuenta', nu.kind)) : null,
+        OWN ? el('div', { class: 'row' }, el('label', { class: 'fld' }, 'Asistente (opcional): busca el revendedor si es un asistente (compra a su precio y recibe saldo solo de él)', nu.par.node)) : null,
         el('div', { class: 'acts' }, create),
         el('div', { class: 'mut', style: 'margin-top:8px' }, OWN ? `Precio para él = costo de Central One + su margen %. Si dejas el margen general (${defM}%), la cuenta sigue los cambios generales; si pones otro, queda como manual 🔒.` : 'La cuenta se crea con el margen general que puso el dueño.'), note)),
       searchBar, usersBox, infoBar('Puedes crear revendedores con diferentes márgenes y gestionar sus saldos de forma rápida y segura.'));
