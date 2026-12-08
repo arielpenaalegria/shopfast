@@ -184,3 +184,37 @@ Con `GOOGLE_CLIENT_ID` configurado, en tu perfil aparece la tarjeta **Cuenta de 
 - **Google no salta la verificación en dos pasos**: si tu cuenta tiene 2FA, después de elegir Google se pide el código.
 - Las cuentas del equipo (admin y sub-admin) solo entran con Google si ellas mismas la vincularon antes; nunca por coincidencia de correo.
 - Vincular/desvincular queda en el Registro y avisa por Telegram.
+
+
+## Anti-spam de solicitudes de saldo
+- Cuentas que nunca han tenido un pago aprobado: máx. 1 pago USDT esperando y 5 solicitudes cada 24 h.
+- Si una cuenta sin pagos aprobados acumula 3 rechazos tuyos en 7 días, sus depósitos se bloquean solos.
+- Botón «⛔ Rechazar y bloquear» (rechaza todas sus solicitudes pendientes) y «🧹 Limpiar spam» en Saldo.
+- Revendedores → «Bloquear / Permitir depósitos». 6 rechazos desde la misma conexión (requiere TRUST_PROXY=true) bloquean nuevas solicitudes de cuentas sin pagos.
+- Clientes con pagos aprobados nunca se ven afectados.
+
+
+## Cuentas asistente
+- El dueño las crea en Revendedores → «Tipo de cuenta: Asistente de …» (o «Más opciones → Hacer asistente de…»).
+- Compran al mismo precio que su revendedor, no piden saldo y no cambian la tienda.
+- El revendedor, en su pestaña Saldo, les pasa o quita USDT / CUP transferencia / CUP saldo móvil de su propio crédito y puede bloquear su saldo.
+- Si el revendedor se desactiva, sus asistentes tampoco pueden entrar.
+
+## Mis ventas
+Pestaña «Ventas» para revendedores: recargas completadas de hoy, ayer, esta semana y este mes (hora de Cuba) y el crédito consumido desde que usan la página; incluye el total de sus asistentes.
+
+## Botón de WhatsApp
+Ajustes → «Botón de WhatsApp»: pega el enlace (wa.me, chat.whatsapp.com o whatsapp.com/channel). Sale flotando en toda la web. Si subes `public/whatsapp.png`, se usa como icono.
+
+## Torneo «Furia de Recargas»
+Del 27-nov-2026 00:00 al 11-dic-2026 00:00 (hora de Cuba). Cuenta solo recargas completadas; las de los asistentes suman a su revendedor; cuentas desactivadas no participan. Empate: gana quien llegó primero. Premios 10 / 5 / 3 USDT, los paga el dueño a mano. Fechas y premios en la constante `EVENT` de server.js (o `EVENT_START` / `EVENT_END`). La tabla final se ve 7 días más.
+- Desde Ajustes → «🏆 Evento / Torneo» el dueño cambia nombre, descripción, fechas (hora Cuba), premios, cuántos salen en la tabla (Top 10) y lo enciende/apaga. Los revendedores fuera del Top ven su lugar y cuántas recargas les faltan.
+
+## Clientes normales
+- Toda cuenta que se registra sola (correo o Google) nace como **cliente**: compra con el margen de clientes y deposita en las 3 monedas. Ajuste de registro: Márgenes y precios → «Registro de clientes» (libre / con aprobación / cerrado).
+- El cliente puede pedir ser revendedor (Cuenta → «Quiero ser revendedor»); el dueño lo aprueba en Revendedores → filtro «Quieren ser revendedor».
+- **Márgenes y precios** (solo dueño): margen de clientes y de revendedores, independientes; el cliente nunca paga menos que el revendedor. Vista previa de precios.
+- Depósito de cliente: transferencia pide número de transacción + captura; saldo móvil pide teléfono de origen + captura. Cada depósito recibe referencia `SF-000123` y queda PENDIENTE DE VERIFICACIÓN. Se rechazan duplicados (mismo número de transacción, misma captura o la misma solicitud repetida en 15 min).
+- **Verificar depósitos**: lista con cliente, método, monto, teléfono/transacción, captura ampliable, fecha, referencia y estado; Aprobar (una sola vez, guarda quién), Rechazar (con motivo que ve el cliente), Pedir nueva captura.
+- **ESTADO DE LOS DEPÓSITOS**: Automático / Manual / Pausado. En Manual y en Pausado los pagos USDT detectados quedan para aprobar; en Pausado no se aceptan depósitos nuevos, no se abona nada y no vence nada.
+- **Modo seguridad**: si la red BSC no responde ~5 min, no avanza, o quedan bloques sin revisar tras una caída larga, se detienen los abonos automáticos y se avisa por Telegram. Se reactiva solo con «Comprobar servicios y reactivar» (verifica que la red responde y que el escáner está al día).

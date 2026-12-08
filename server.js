@@ -21,6 +21,11 @@ const e4ToStr = n => (n / 10000).toFixed(4);
  *  Nunca se vende por debajo del costo. */
 function priceFor(p, u) {
   const costC = Math.ceil(p.price_e4 / 100);
+  if (u.is_client) {
+    // Cliente normal: costo + margen de clientes. Nunca por debajo del precio general de revendedor (precio fijo incluido).
+    const res = p.fixed_price_cents && p.fixed_price_cents > costC ? p.fixed_price_cents : priceCents(p.price_e4, u.res_markup || 0);
+    return Math.max(priceCents(p.price_e4, u.client_markup || 0), res, costC);
+  }
   if (p.fixed_price_cents && p.fixed_price_cents > costC) return p.fixed_price_cents;
   return Math.max(priceCents(p.price_e4, u.markup_pct || 0), costC + (u.min_margin_cents || 0));
 }
@@ -93,6 +98,9 @@ const SETTINGS = {
   payment_mobile: { def: '', check: v => String(v).length <= 500, cast: v => String(v).trim() },   // datos de pago saldo móvil
   registration: { def: 'approval', check: v => ['off', 'approval', 'open'].includes(v), cast: String },
   default_markup: { def: 10, check: v => Number(v) >= 0 && Number(v) <= 100, cast: Number },
+  client_markup: { def: 20, check: v => Number(v) >= 0 && Number(v) <= 300, cast: Number }, // margen de los clientes normales (sobre el costo)
+  client_signup: { def: 'open', check: v => ['off', 'approval', 'open'].includes(v), cast: String }, // registro de clientes: cerrado / con aprobación / libre
+  deposit_mode: { def: 'auto', check: v => ['auto', 'manual', 'paused'].includes(v), cast: String }, // ESTADO DE LOS DEPÓSITOS
   trust_new_wallets: { def: 0, check: v => [0, 1, '0', '1', true, false].includes(v), cast: v => (v === 1 || v === '1' || v === true || v === 'true') ? 1 : 0 }, // las cuentas nuevas nacen con "confiar en sus billeteras"
   announcement: { def: '', check: v => String(v).length <= 500, cast: v => String(v).trim() },
   require_2fa: { def: 0, check: v => [0, 1, '0', '1', true, false].includes(v), cast: v => (v === 1 || v === '1' || v === true || v === 'true') ? 1 : 0 }, // exigir 2FA a sub-admins
@@ -123,7 +131,7 @@ async function getSettings() {
 const STAFF_PERM = {
   'GET /api/admin/users': 'revendedores', 'POST /api/admin/users': 'revendedores', 'POST /api/admin/user-update': 'revendedores', 'POST /api/admin/user-delete': 'revendedores',
   'GET /api/admin/orders': 'pedidos', 'POST /api/admin/balance': 'ajustar', 'GET /api/admin/funds': 'saldos', 'POST /api/admin/resolve': 'pedidos', 'POST /api/admin/retry': 'pedidos',
-  'GET /api/admin/topup-requests': 'saldo', 'GET /api/admin/topup-image': 'saldo', 'POST /api/admin/topup-recheck': 'saldo', 'POST /api/admin/topup-decide': 'saldo',
+  'GET /api/admin/topup-requests': 'saldo', 'GET /api/admin/topup-image': 'saldo', 'GET /api/admin/deposit-state': 'saldo', 'POST /api/admin/topup-recapture': 'saldo', 'POST /api/admin/topup-recheck': 'saldo', 'POST /api/admin/topup-decide': 'saldo',
 };
 function normPerms(p = {}) {
   const n = (v, d, max) => { const x = Number(v); return Number.isFinite(x) && x >= 0 ? Math.min(x, max) : d; };
@@ -281,16 +289,16 @@ route('POST', '/api/google', null, async (req, res, _u, b) => {
     if (u && u.google_sub && u.google_sub !== sub) return send(res, 403, { error: 'Esa cuenta está vinculada a otra cuenta de Google.' });
   }
   if (!u) {
-    if (st.registration === 'off') return send(res, 403, { error: 'No hay una cuenta con ese correo. Pide una al administrador.' });
-    const open = st.registration === 'open';
+    if (st.client_signup === 'off') return send(res, 403, { error: 'No hay una cuenta con ese correo. Pide una al administrador.' });
+    const open = st.client_signup === 'open';
     { const ip = A.clientIp(req), t = Date.now(), hits = (regHits.get(ip) || []).filter(x => t - x < 3600e3);
       if (hits.length >= 5) return send(res, 429, { error: 'Demasiadas cuentas nuevas desde tu conexión. Intenta más tarde.' });
       hits.push(t); regHits.set(ip, hits); }
     try {
-      await C.users.insertOne({ _id: await nextId('users'), username: email, username_lc: email, email, signup_ip: A.clientIp(req), google_sub: sub, password_hash: A.hashPassword(crypto.randomBytes(24).toString('hex')), role: 'reseller', google: 1,
+      await C.users.insertOne({ _id: await nextId('users'), username: email, username_lc: email, email, signup_ip: A.clientIp(req), google_sub: sub, password_hash: A.hashPassword(crypto.randomBytes(24).toString('hex')), role: 'reseller', is_client: 1, google: 1,
         balance_cents: 0, bal_transfer_cents: 0, bal_mobile_cents: 0, markup_pct: st.default_markup, markup_manual: 0, trust_wallets: 0, active: open ? 1 : 0, pending_approval: open ? 0 : 1, self_registered: 1, created_at: now() });
     } catch (e) { if (!isDup(e)) throw e; }
-    TG.notifyAdmins(`🆕 Nuevo revendedor (Google): ${email}${open ? '' : '\nEstá pendiente de tu aprobación (pestaña Revendedores).'}`).catch(() => {});
+    TG.notifyAdmins(`🆕 Nuevo cliente (Google): ${email}${open ? '' : '\nEstá pendiente de tu aprobación (pestaña Revendedores).'}`).catch(() => {});
     u = await C.users.findOne({ username_lc: email });
   }
   if (!u.active) return send(res, 403, { error: u.pending_approval ? 'Tu cuenta está pendiente de aprobación por el administrador. Intenta más tarde o escríbele.' : 'Tu cuenta está desactivada. Contacta al administrador.' });
@@ -395,15 +403,17 @@ route('GET', '/api/me', 'any', async (req, res, u) => {
     quota: u.role === 'subadmin' ? quotaOf(u) : null,
     rates: { transfer: st.rate_transfer, mobile: st.rate_mobile },
     payment: { transfer: st.payment_transfer, mobile: st.payment_mobile },
-    announcement: st.announcement, maintenance: st.maintenance ? { msg: maintMsg(st) } : null });
+    announcement: st.announcement, maintenance: st.maintenance ? { msg: maintMsg(st) } : null,
+    is_client: !!u.is_client, reseller_request: !!u.reseller_request,
+    deposits: await depositState(st).then(d => ({ paused: d.paused, msg: d.paused ? DEP_PAUSED_MSG : null })) });
 });
 
 // Registro público de revendedores (correo + contraseña). Según el ajuste: cerrado, con aprobación del admin o abierto.
-route('GET', '/api/public-config', null, async (req, res) => { const st = await getSettings(); send(res, 200, { registration: st.registration, google_client_id: GOOGLE_ID || null, whatsapp_url: st.whatsapp_url || null }); });
+route('GET', '/api/public-config', null, async (req, res) => { const st = await getSettings(); send(res, 200, { registration: st.client_signup, google_client_id: GOOGLE_ID || null, whatsapp_url: st.whatsapp_url || null }); });
 const regHits = new Map();
 route('POST', '/api/register', null, async (req, res, _u, b) => {
   const st = await getSettings();
-  if (st.registration === 'off') return send(res, 403, { error: 'El registro está cerrado. Pide una cuenta al administrador.' });
+  if (st.client_signup === 'off') return send(res, 403, { error: 'El registro está cerrado. Pide una cuenta al administrador.' });
   const ip = A.clientIp(req), t = Date.now(), hits = (regHits.get(ip) || []).filter(x => t - x < 3600e3);
   if (hits.length >= 5) return send(res, 429, { error: 'Demasiados registros desde tu conexión. Intenta más tarde.' });
   const email = String(b.email || '').trim().toLowerCase(), pw = String(b.password || '');
@@ -411,12 +421,12 @@ route('POST', '/api/register', null, async (req, res, _u, b) => {
   if (pw.length < 8) return send(res, 400, { error: 'La contraseña debe tener 8 o más caracteres' });
   if (pw.length > 200) return send(res, 400, { error: 'Contraseña demasiado larga' });
   hits.push(t); regHits.set(ip, hits);
-  const open = st.registration === 'open';
+  const open = st.client_signup === 'open';
   try {
-    await C.users.insertOne({ _id: await nextId('users'), username: email, username_lc: email, email, password_hash: A.hashPassword(pw), role: 'reseller', signup_ip: A.clientIp(req),
+    await C.users.insertOne({ _id: await nextId('users'), username: email, username_lc: email, email, password_hash: A.hashPassword(pw), role: 'reseller', is_client: 1, signup_ip: A.clientIp(req),
       balance_cents: 0, bal_transfer_cents: 0, bal_mobile_cents: 0, markup_pct: st.default_markup, markup_manual: 0, trust_wallets: 0, active: open ? 1 : 0, pending_approval: open ? 0 : 1, self_registered: 1, created_at: now() });
   } catch (e) { if (isDup(e)) return send(res, 409, { error: 'Ya existe una cuenta con ese correo' }); throw e; }
-  TG.notifyAdmins(`🆕 Nuevo revendedor registrado: ${email}${open ? '' : '\nEstá pendiente de tu aprobación (pestaña Revendedores).'}`).catch(() => {});
+  TG.notifyAdmins(`🆕 Nuevo cliente registrado: ${email}${open ? '' : '\nEstá pendiente de tu aprobación (pestaña Revendedores).'}`).catch(() => {});
   send(res, 201, { ok: true, active: open, message: open ? 'Cuenta creada. Ya puedes entrar.' : 'Cuenta creada. El administrador debe aprobarla antes de que puedas entrar.' });
 });
 
@@ -735,12 +745,109 @@ route('GET', '/api/orders.csv', 'reseller', async (req, res, u) => sendCsv(res, 
 route('GET', '/api/ledger.csv', 'reseller', async (req, res, u) => sendCsv(res, 'mis-movimientos', 'Fecha (UTC),Tipo,Monto,Moneda,Nota',
   (await myLedger(u, new URL(req.url, 'http://x').searchParams, 5000)).map(l => [l.created_at, LTYPE_ES[l.type] || l.type, l.amount, l.currency === 'usdt' ? 'USDT' : l.currency === 'transfer' ? 'CUP transferencia' : 'CUP saldo móvil', l.note])));
 
+// ---------- ESTADO DE LOS DEPÓSITOS ----------
+// auto: USDT se abona solo; manual: nada se abona sin revisión; paused: no se reciben depósitos nuevos ni se abona nada.
+// Modo seguridad: si se pierde la conexión con la red BSC o queda un hueco sin revisar, se detienen los abonos automáticos
+// (los pagos detectados quedan para revisión) hasta que el dueño lo reactive con los servicios comprobados.
+const DEP_PAUSED_MSG = 'Los depósitos están temporalmente fuera de servicio. Tus solicitudes pendientes se conservan. Intenta más tarde.';
+async function getSafety() { const r = await kvGet('deposit_safety'); try { return r && r.value ? JSON.parse(r.value) : { on: false }; } catch { return { on: false }; } }
+async function depositState(st) {
+  st = st || await getSettings(); const safety = await getSafety();
+  return { mode: st.deposit_mode, safety, paused: st.deposit_mode === 'paused', autoCredit: st.deposit_mode === 'auto' && !safety.on };
+}
+async function tripSafety(reason) {
+  const cur = await getSafety(); if (cur.on) return;
+  await kvSet('deposit_safety', JSON.stringify({ on: true, reason, at: new Date().toISOString() }));
+  console.error('MODO SEGURIDAD de depósitos:', reason);
+  TG.notifyAdmins(`🛑 MODO SEGURIDAD activado en los depósitos USDT.\n${reason}\nSe detuvieron los abonos automáticos: los pagos detectados quedan para que los revises. Reactívalo en Saldo → Estado de los depósitos cuando todo funcione.`).catch(() => {});
+}
+/** Comprueba que la red BSC responde, que el último bloque es reciente y que el escáner está al día. */
+async function depositHealth() {
+  if (!BSC.enabled()) return { ok: false, why: 'USDT automático no está configurado (USDT_WALLET y BSC_RPC_URL).' };
+  try {
+    const head = await BSC.blockNumber(), t = await BSC.blockTime(head), age = t ? (Date.now() - t) / 1000 : null;
+    if (age === null || age > 180) return { ok: false, why: `La red BSC responde, pero su último bloque tiene ${age === null ? '?' : Math.round(age)} s (nodo atrasado).` };
+    const cur = await kvGet('bsc_scan_block'), lag = cur ? head - Number(cur.value) : null;
+    if (lag !== null && lag > 400) return { ok: false, why: `El escáner va atrasado ${lag} bloques. Espera unos minutos y vuelve a probar.` };
+    return { ok: true, head, lag };
+  } catch (e) { return { ok: false, why: 'No se pudo consultar la red BSC: ' + e.message }; }
+}
+route('GET', '/api/admin/deposit-state', 'staff', async (req, res) => {
+  const d = await depositState(), cur = await kvGet('bsc_scan_block');
+  send(res, 200, { mode: d.mode, safety: d.safety, auto_credit: d.autoCredit, bsc: BSC.enabled(), scan_block: cur ? Number(cur.value) : null, scan_at: cur ? cur.updated_at : null,
+    found: await C.topup_requests.countDocuments({ status: 'pending', verify: 'found' }), last_scan_error: scanLastErr });
+});
+route('POST', '/api/admin/deposit-mode', 'admin', async (req, res, admin, b) => {
+  if (!['auto', 'manual', 'paused'].includes(b.mode)) return send(res, 400, { error: 'Modo inválido' });
+  await kvSet('set_deposit_mode', b.mode);
+  TG.notifyAdmins(`⚙️ ${admin.username} puso los depósitos en modo ${{ auto: 'AUTOMÁTICO', manual: 'MANUAL', paused: 'PAUSADO' }[b.mode]}.`).catch(() => {});
+  send(res, 200, { ok: true });
+});
+route('POST', '/api/admin/deposit-safety-clear', 'admin', async (req, res, admin) => {
+  const h = await depositHealth();
+  if (!h.ok) return send(res, 409, { error: 'Todavía no se puede reactivar: ' + h.why });
+  await kvSet('deposit_safety', JSON.stringify({ on: false, cleared_by: admin.username, at: new Date().toISOString() }));
+  TG.notifyAdmins(`✅ ${admin.username} reactivó los abonos automáticos USDT (red BSC comprobada).`).catch(() => {});
+  send(res, 200, { ok: true });
+});
+
+// ---------- Clientes normales → revendedor ----------
+route('POST', '/api/reseller-request', 'reseller', async (req, res, u, b) => {
+  if (!u.is_client) return send(res, 400, { error: 'Ya eres revendedor.' });
+  if (u.reseller_request) return send(res, 200, { ok: true });
+  await C.users.updateOne({ _id: u.id }, { $set: { reseller_request: 1, reseller_request_at: now(), reseller_request_note: String(b.note || '').slice(0, 300) } });
+  TG.notifyAdmins(`🙋 ${u.username} pidió ser REVENDEDOR.\nApruébalo o recházalo en Revendedores → Clientes.`).catch(() => {});
+  send(res, 200, { ok: true });
+});
+route('POST', '/api/admin/client-kind', 'admin', async (req, res, admin, b) => {
+  const uid = Number(b.user_id), u = await C.users.findOne({ _id: uid, role: 'reseller' });
+  if (!u) return send(res, 404, { error: 'Usuario no encontrado' });
+  if (b.to === 'reseller') {
+    if (!u.is_client) return send(res, 400, { error: 'Ya es revendedor.' });
+    const st = await getSettings();
+    await C.users.updateOne({ _id: uid }, { $set: { is_client: 0, reseller_request: 0, markup_pct: st.default_markup, markup_manual: 0, became_reseller_at: now(), became_reseller_by: admin.username } });
+    TG.notifyUser(uid, '🎉 ¡Ya eres revendedor! Entra otra vez a la web para ver tus precios de revendedor.').catch(() => {});
+  } else if (b.to === 'client') {
+    if (u.is_client) return send(res, 400, { error: 'Ya es cliente.' });
+    if (await C.users.countDocuments({ parent_id: uid })) return send(res, 409, { error: 'Tiene asistentes: desvincúlalos primero.' });
+    if (u.parent_id) return send(res, 409, { error: 'Es asistente de un revendedor: quítalo de asistente primero.' });
+    await C.users.updateOne({ _id: uid }, { $set: { is_client: 1, reseller_request: 0 } });
+  } else if (b.to === 'deny') {
+    await C.users.updateOne({ _id: uid }, { $set: { reseller_request: 0 } });
+    TG.notifyUser(uid, 'Tu solicitud para ser revendedor no fue aprobada por ahora.').catch(() => {});
+  } else return send(res, 400, { error: 'Acción inválida' });
+  send(res, 200, { ok: true });
+});
+
+// ---------- Márgenes y precios ----------
+route('GET', '/api/admin/margins', 'admin', async (req, res) => {
+  const st = await getSettings(), ps = await availableProducts();
+  const R = { markup_pct: st.default_markup, min_margin_cents: 0 }, Cl = { is_client: true, client_markup: st.client_markup, res_markup: st.default_markup };
+  send(res, 200, { client_markup: st.client_markup, reseller_markup: st.default_markup, client_signup: st.client_signup,
+    manual_resellers: await C.users.countDocuments({ role: 'reseller', is_client: { $ne: 1 }, markup_manual: 1 }),
+    products: ps.slice(0, 60).map(p => ({ id: p.id, name: p.name, cost: Math.ceil(p.price_e4 / 100) / 100, fixed: p.fixed_price_cents ? p.fixed_price_cents / 100 : null,
+      reseller: priceFor(p, R) / 100, client: priceFor(p, Cl) / 100 })) });
+});
+route('POST', '/api/admin/margins', 'admin', async (req, res, admin, b) => {
+  const c = Number(String(b.client_markup ?? '').replace(',', '.')), r = Number(String(b.reseller_markup ?? '').replace(',', '.'));
+  if (!(c >= 0 && c <= 300) || !(r >= 0 && r <= 100)) return send(res, 400, { error: 'Márgenes inválidos (clientes 0–300 %, revendedores 0–100 %).' });
+  if (c < r) return send(res, 400, { error: 'El margen de clientes no puede ser menor que el de revendedores (el cliente pagaría menos que el revendedor).' });
+  await kvSet('set_client_markup', c);
+  let applied = 0;
+  if (r !== (await getSettings()).default_markup || b.apply_resellers) { // mismo efecto que el botón de margen general: no toca a los que tienen margen manual
+    await kvSet('set_default_markup', r);
+    applied = (await C.users.updateMany({ role: 'reseller', is_client: { $ne: 1 }, markup_manual: { $ne: 1 } }, { $set: { markup_pct: r, markup_manual: 0 } })).modifiedCount;
+  }
+  if (b.client_signup && ['off', 'approval', 'open'].includes(b.client_signup)) await kvSet('set_client_signup', b.client_signup);
+  send(res, 200, { ok: true, applied });
+});
+
 // ---------- Cuentas asistente ----------
 // El dueño las crea y las vincula a un revendedor. Compran al mismo precio que su revendedor, no piden saldo:
 // el revendedor les pasa (o les quita) saldo de SU crédito, y puede bloquear su saldo.
-const assistantOf = async (u, id) => (u.parent_id ? null : C.users.findOne({ _id: Number(id), parent_id: u.id, role: 'reseller' }));
+const assistantOf = async (u, id) => (u.parent_id || u.is_client ? null : C.users.findOne({ _id: Number(id), parent_id: u.id, role: 'reseller' }));
 route('GET', '/api/assistants', 'reseller', async (req, res, u) => {
-  if (u.parent_id) return send(res, 200, []);
+  if (u.parent_id || u.is_client) return send(res, 200, []);
   const list = await C.users.find({ parent_id: u.id, role: 'reseller' }, { projection: { store_logo: 0 } }).sort({ _id: 1 }).toArray(), P0 = periodStarts();
   const out = [];
   for (const a of list) {
@@ -778,7 +885,8 @@ route('POST', '/api/assistants/lock', 'reseller', async (req, res, u, b) => {
 route('GET', '/api/admin/counts', 'staff', async (req, res) => {
   const [unknown, active, preq, pwait, pend] = await Promise.all([C.orders.countDocuments({ status: 'unknown' }), C.orders.countDocuments({ status: { $in: ['pending', 'processing'] } }),
     C.topup_requests.countDocuments({ status: 'pending' }), C.topup_requests.countDocuments({ status: 'pending', verify: 'wait' }), C.users.countDocuments({ role: 'reseller', pending_approval: 1 })]);
-  send(res, 200, { unknown_orders: unknown, active_orders: active, pending_reqs: preq, waiting_reqs: pwait, pending_users: pend });
+  const [creq, rreq, found] = await Promise.all([C.topup_requests.countDocuments({ status: 'pending', is_client: 1 }), C.users.countDocuments({ reseller_request: 1 }), C.topup_requests.countDocuments({ status: 'pending', verify: 'found' })]);
+  send(res, 200, { unknown_orders: unknown, active_orders: active, pending_reqs: preq, waiting_reqs: pwait, pending_users: pend, client_reqs: creq, reseller_requests: rreq, found_usdt: found });
 });
 // ---------- Torneo "Furia de Recargas" ----------
 // Cuenta las recargas COMPLETADAS de cada revendedor entre inicio y fin (hora de Cuba, UTC-5 en estas fechas).
@@ -824,7 +932,7 @@ async function eventRows(E) {
   for (const o of os) {
     let u = byId.get(o.user_id); if (!u) continue;
     if (u.parent_id) u = byId.get(u.parent_id) || u; // el asistente suma para su revendedor
-    if (!u.active) continue;
+    if (!u.active || u.is_client) continue; // los clientes normales no compiten
     const a = agg.get(u._id) || { id: u._id, count: 0, last: 0 }, t = new Date(o.created_at).getTime();
     a.count++; if (t > a.last) a.last = t; agg.set(u._id, a);
   }
@@ -835,6 +943,7 @@ async function eventRows(E) {
 }
 route('GET', '/api/event', 'any', async (req, res, u) => {
   const E = await getEvent(), now = Date.now();
+  if (u.is_client) return send(res, 200, { active: false });
   if (!E.on || now > E.end.getTime() + E.after_days * 864e5) return send(res, 200, { active: false });
   const rows = await eventRows(E), staff = u.role === 'admin' || u.role === 'subadmin';
   const meId = u.parent_id || u.id, mine = rows.find(r => r.id === meId);
@@ -907,7 +1016,7 @@ route('GET', '/api/admin/users', 'staff', async (req, res) =>
   { const all = await C.users.find({ role: 'reseller' }, { projection: { store_logo: 0 } }).sort({ _id: -1 }).toArray(), nm = new Map(all.map(x => [x._id, x.username])), kids = new Map();
   for (const x of all) if (x.parent_id) kids.set(x.parent_id, (kids.get(x.parent_id) || 0) + 1);
   return send(res, 200, all
-    .map(u => ({ id: u._id, parent_id: u.parent_id || null, parent: u.parent_id ? nm.get(u.parent_id) || '#' + u.parent_id : null, assistants: kids.get(u._id) || 0, bal_locked: !!u.bal_locked, username: u.username, balance: (u.balance_cents || 0) / 100, balances: balancesOf(u), markup_pct: u.markup_pct, markup_manual: !!u.markup_manual, deposit_block: !!u.deposit_block, trust_wallets: !!u.trust_wallets, min_margin: (u.min_margin_cents || 0) / 100, telegram: !!u.telegram_chat_id, active: u.active, pending: !!u.pending_approval, self_registered: !!u.self_registered, created_at: fmt(u.created_at) }))); });
+    .map(u => ({ id: u._id, is_client: !!u.is_client, reseller_request: !!u.reseller_request, parent_id: u.parent_id || null, parent: u.parent_id ? nm.get(u.parent_id) || '#' + u.parent_id : null, assistants: kids.get(u._id) || 0, bal_locked: !!u.bal_locked, username: u.username, balance: (u.balance_cents || 0) / 100, balances: balancesOf(u), markup_pct: u.markup_pct, markup_manual: !!u.markup_manual, deposit_block: !!u.deposit_block, trust_wallets: !!u.trust_wallets, min_margin: (u.min_margin_cents || 0) / 100, telegram: !!u.telegram_chat_id, active: u.active, pending: !!u.pending_approval, self_registered: !!u.self_registered, created_at: fmt(u.created_at) }))); });
 
 route('POST', '/api/admin/users', 'staff', async (req, res, _u, b) => {
   const username = String(b.username || '').trim(), pw = String(b.password || '');
@@ -918,10 +1027,11 @@ route('POST', '/api/admin/users', 'staff', async (req, res, _u, b) => {
   if (!(markup >= 0 && markup <= 100)) return send(res, 400, { error: 'Margen entre 0 y 100' });
   // Si el dueño escribe un margen distinto al general, queda como MANUAL (el cambio general no lo toca). Igual al general = automático.
   const extra = { markup_manual: markup !== def ? 1 : 0, trust_wallets: 0 };
+  if (b.kind === 'client') extra.is_client = 1; // cuenta de cliente normal (precio de clientes)
   if (b.parent_id) { // cuenta asistente de un revendedor (solo el dueño)
     if (_u.role !== 'admin') return send(res, 403, { error: 'Solo el dueño crea cuentas asistente.' });
     const par = await C.users.findOne({ _id: Number(b.parent_id), role: 'reseller' });
-    if (!par || par.parent_id) return send(res, 400, { error: 'Elige un revendedor válido (no puede ser otro asistente).' });
+    if (!par || par.parent_id || par.is_client) return send(res, 400, { error: 'Elige un revendedor válido (no puede ser otro asistente).' });
     extra.parent_id = par._id;
   }
   try { await createUser(username, A.hashPassword(pw), 'reseller', markup, extra); }
@@ -993,7 +1103,7 @@ route('POST', '/api/admin/user-update', 'staff', async (req, res, _u, b) => {
     const pid = Number(b.parent_id) || 0;
     if (pid) {
       const par = await C.users.findOne({ _id: pid, role: 'reseller' });
-      if (!par || par.parent_id || pid === uid) return send(res, 400, { error: 'Elige un revendedor válido (no puede ser otro asistente ni la misma cuenta).' });
+      if (!par || par.parent_id || par.is_client || pid === uid) return send(res, 400, { error: 'Elige un revendedor válido (no puede ser otro asistente ni la misma cuenta).' });
       if (await C.users.countDocuments({ parent_id: uid })) return send(res, 400, { error: 'Esta cuenta tiene sus propios asistentes: no puede ser asistente.' });
       set.parent_id = pid;
     } else { set.parent_id = null; set.bal_locked = 0; }
@@ -1200,6 +1310,7 @@ route('GET', '/api/me-extra', 'any', async (req, res, u) => {
 });
 // Tienda del revendedor: nombre e icono que salen en sus comprobantes
 route('POST', '/api/store', 'reseller', async (req, res, u, b) => {
+  if (u.is_client) return send(res, 403, { error: 'Solo los revendedores ponen nombre de tienda.' });
   if (u.parent_id) return send(res, 403, { error: 'El nombre de la tienda lo pone tu revendedor.' });
   const name = String(b.name || '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 40);
   const logo = b.logo ? String(b.logo) : '';
@@ -1246,6 +1357,7 @@ async function depositSpamCheck(u, req) {
 }
 route('POST', '/api/topup-requests', 'reseller', async (req, res, u, b) => {
   if (u.parent_id) return send(res, 403, { error: 'Las cuentas asistente no piden saldo: te lo pasa tu revendedor.' });
+  if ((await getSettings()).deposit_mode === 'paused') return send(res, 503, { error: DEP_PAUSED_MSG });
   { const spam = await depositSpamCheck(u, req); if (spam) return send(res, 429, { error: spam }); }
   const method = ['usdt', 'transfer', 'mobile'].includes(b.method) ? b.method : 'usdt';
   { const st0 = await getSettings(); if (st0['pay_off_' + method]) return send(res, 400, { error: 'Los pagos por ' + { usdt: 'USDT', transfer: 'transferencia', mobile: 'saldo móvil' }[method] + ' están suspendidos por ahora. Usa otro método o inténtalo más tarde.' }); }
@@ -1264,6 +1376,18 @@ route('POST', '/api/topup-requests', 'reseller', async (req, res, u, b) => {
   }
   const img = b.image ? String(b.image) : null;
   if (img && (img.length > 2400000 || !IMG_RE.test(img))) return send(res, 400, { error: 'La imagen no es válida o es muy grande' });
+  // Datos del comprobante: obligatorios para clientes (los revendedores pueden mandarlos también)
+  const txRef = String(b.tx_ref || '').trim().toUpperCase().replace(/\s+/g, '').slice(0, 60), phone = String(b.phone || '').replace(/[^\d+]/g, '').slice(0, 16);
+  if (method !== 'usdt') {
+    if (u.is_client && !img) return send(res, 400, { error: 'Sube la captura del comprobante.' });
+    if (method === 'transfer' && u.is_client && !/^[A-Z0-9\-_.\/]{4,60}$/.test(txRef)) return send(res, 400, { error: 'Escribe el número de transacción (como aparece en el comprobante).' });
+    if (method === 'mobile' && u.is_client && !/^\+?\d{8,15}$/.test(phone)) return send(res, 400, { error: 'Escribe el número de teléfono desde el que enviaste el saldo (8 dígitos o más).' });
+    // Duplicados: mismo número de transacción, misma captura o la misma solicitud repetida
+    if (txRef && await C.topup_requests.countDocuments({ tx_ref: txRef, status: { $in: ['pending', 'approved'] } })) return send(res, 409, { error: 'Ese número de transacción ya se usó en otra solicitud.' });
+    b._img_sha = img ? crypto.createHash('sha256').update(img).digest('hex') : null;
+    if (b._img_sha && await C.topup_requests.countDocuments({ img_sha: b._img_sha, status: { $in: ['pending', 'approved'] } })) return send(res, 409, { error: 'Esa captura ya se envió en otra solicitud.' });
+    if (await C.topup_requests.countDocuments({ user_id: u.id, method, amount_cup: b._cup_cents, status: 'pending', created_at: { $gte: new Date(Date.now() - 15 * 60e3) } })) return send(res, 409, { error: 'Ya enviaste una solicitud igual hace poco. Espera a que la revisen.' });
+  }
   if (method === 'usdt' && BSC.enabled()) {
     // Pago con MONTO EXACTO (sin hash): se le asigna un monto único (ej. 5.0037) y el pago se reconoce solo cuando llega ESE monto exacto.
     if (cents === null || !(cents >= 1)) return send(res, 400, { error: 'Escribe cuánto USDT vas a enviar (desde 0.01).' });
@@ -1287,7 +1411,7 @@ route('POST', '/api/topup-requests', 'reseller', async (req, res, u, b) => {
   const doc = { _id: id, user_id: u.id, method,
     amount_cents: method === 'usdt' ? cents : b._cup_cents,
     amount_cup: method !== 'usdt' ? b._cup_cents : null,
-    note: String(b.note || '').slice(0, 300), image: img, has_image: img ? 1 : 0, status: 'pending', admin_note: null,
+    note: String(b.note || '').slice(0, 300), image: img, has_image: img ? 1 : 0, img_sha: b._img_sha || null, tx_ref: txRef || null, phone: phone || null, is_client: u.is_client ? 1 : 0, status: 'pending', admin_note: null,
     approved_cents: null, created_at: now(), decided_at: null, chain: null, ip: A.clientIp(req),
     verify: method !== 'usdt' ? 'manual' : (hash ? (BSC.enabled() ? 'wait' : 'manual') : 'manual'),
     verify_msg: method !== 'usdt' ? null : (hash && !BSC.enabled() ? 'Verificación automática no configurada' : null) };
@@ -1302,10 +1426,28 @@ route('POST', '/api/topup-requests', 'reseller', async (req, res, u, b) => {
   }
   const METHOD_L = { usdt: 'USDT BEP20', transfer: 'Transferencia', mobile: 'Saldo móvil' };
   const amt = method === 'usdt' ? (cents !== null ? fmtCur(cents, 'usdt') : '') : fmtCur(b._cup_cents, method);
-  TG.notifyAdmins(`💰 Solicitud de saldo #${id} (${METHOD_L[method]})\n${u.username}: ${amt}${hash ? '\nHash: ' + hash : ''}\nRevísala en el panel → Saldo.`).catch(() => {});
-  send(res, 201, { ok: true, id, auto: 'manual', message: 'Solicitud enviada. El administrador la revisará.' });
+  TG.notifyAdmins(`💰 Solicitud de saldo ${depRef(id)} (${METHOD_L[method]})${u.is_client ? ' · CLIENTE' : ''}\n${u.username}: ${amt}${txRef ? '\nTransacción: ' + txRef : ''}${phone ? '\nDesde: ' + phone : ''}${hash ? '\nHash: ' + hash : ''}\nRevísala en el panel → ${u.is_client ? 'Verificar depósitos' : 'Saldo'}.\nOjo: la captura sola no prueba que el dinero llegó.`).catch(() => {});
+  send(res, 201, { ok: true, id, ref: depRef(id), auto: 'manual', status: 'PENDIENTE DE VERIFICACIÓN', message: `Solicitud ${depRef(id)} enviada: PENDIENTE DE VERIFICACIÓN. Te avisamos cuando se revise.` });
 });
 
+/** Número de referencia del depósito que ve el cliente (ej. SF-000123). */
+const depRef = id => 'SF-' + String(id).padStart(6, '0');
+/** El cliente manda una captura nueva cuando el admin la pide. */
+route('POST', '/api/topup-requests/recapture', 'reseller', async (req, res, u, b) => {
+  const id = Number(b.id), img = b.image ? String(b.image) : '';
+  if (!img || img.length > 2400000 || !IMG_RE.test(img)) return send(res, 400, { error: 'Sube una imagen válida (máx. ~1.7 MB).' });
+  const t = await C.topup_requests.findOne({ _id: id, user_id: u.id, status: 'pending', need_image: 1 }, { projection: { image: 0 } });
+  if (!t) return send(res, 404, { error: 'Esa solicitud no está esperando una captura nueva.' });
+  const sha = crypto.createHash('sha256').update(img).digest('hex');
+  if (await C.topup_requests.countDocuments({ _id: { $ne: id }, img_sha: sha, status: { $in: ['pending', 'approved'] } })) return send(res, 409, { error: 'Esa captura ya se envió en otra solicitud.' });
+  await C.topup_requests.updateOne({ _id: id, user_id: u.id, status: 'pending' }, { $set: { image: img, has_image: 1, img_sha: sha, need_image: 0, recaptured_at: now(), verify_msg: 'Captura nueva recibida' } });
+  TG.notifyAdmins(`📷 ${u.username} mandó la captura nueva de ${depRef(id)}. Revísala en Verificar depósitos.`).catch(() => {});
+  send(res, 200, { ok: true });
+});
+route('GET', '/api/topup-image-own', 'reseller', async (req, res, u) => { // el usuario solo ve SUS capturas
+  const r = await C.topup_requests.findOne({ _id: Number(new URL(req.url, 'http://x').searchParams.get('id')), user_id: u.id });
+  send(res, 200, { image: r ? r.image : null });
+});
 /** Revisa en BSC una solicitud con hash y actúa. Devuelve 'approved' | 'wait' | 'manual'. Nunca abona dos veces. */
 let verifying = new Set();
 async function verifyDeposit(id) {
@@ -1357,19 +1499,26 @@ async function verifyDeposit(id) {
 /** Detecta en la blockchain los USDT enviados a tu billetera desde billeteras de confianza y los abona solos, sin que el revendedor
  *  mande hash ni comprobante. Solo mira bloques NUEVOS desde que se encendió (nunca recorre el pasado), con las mismas confirmaciones
  *  que la verificación por hash. Cada transacción se abona una sola vez (índice único por hash). */
-let scanning = false, scanErrAt = 0;
+let scanning = false, scanErrAt = 0, scanFails = 0, scanLastErr = null, lastHead = { n: 0, at: Date.now() };
 async function scanDeposits() {
   if (!BSC.enabled() || scanning) return;
   scanning = true;
   try {
     const st = await getSettings(), head = await BSC.blockNumber(), safe = head - BSC.minConf + 1;
+    if (lastHead.n === head && Date.now() - lastHead.at > 5 * 60e3) { await tripSafety('La red BSC no avanza desde hace más de 5 minutos (el nodo está atascado).'); }
     const cur = await kvGet('bsc_scan_block');
-    for (const x of await C.topup_requests.find({ status: 'pending', expect_e4: { $exists: true } }, { projection: { image: 0 } }).toArray()) // pagos con monto exacto que vencieron
-      if (x.expires_at && x.expires_at < new Date()) await C.topup_requests.updateOne({ _id: x._id, status: 'pending' }, { $set: { status: 'rejected', admin_note: 'Venció: no llegó el pago en 24 h', decided_at: now() } });
+    scanFails = 0; scanLastErr = null;
+    if (lastHead.n !== head) lastHead = { n: head, at: Date.now() };
+    if (st.deposit_mode !== 'paused') // en pausa no se vence nada: se conservan las solicitudes
+      for (const x of await C.topup_requests.find({ status: 'pending', expect_e4: { $exists: true } }, { projection: { image: 0 } }).toArray()) // pagos con monto exacto que vencieron
+        if (x.expires_at && x.expires_at < new Date() && x.verify !== 'found') await C.topup_requests.updateOne({ _id: x._id, status: 'pending', verify: { $ne: 'found' } }, { $set: { status: 'rejected', admin_note: 'Venció: no llegó el pago en 24 h', decided_at: now() } });
     if (!cur) { await kvSet('bsc_scan_block', safe); return; } // primera vez: se parte desde ahora
     let from = Number(cur.value) + 1;
     if (!(from <= safe)) return;
-    if (safe - from > 20000) from = safe - 20000; // tras una caída muy larga solo se retoman los últimos ~16 h
+    if (safe - from > 20000) { // tras una caída muy larga solo se retoman los últimos ~16 h: pueden quedar pagos sin revisar
+      await tripSafety(`Se perdió la conexión mucho tiempo y quedaron ${safe - from - 20000} bloques sin revisar (pagos que pudieron llegar sin detectarse). Revisa tu billetera.`);
+      from = safe - 20000;
+    }
     for (let n = 0; n < 12 && from <= safe; n++) {
       const to = Math.min(from + 999, safe);
       const found = await BSC.transfersTo(from, to);
@@ -1379,7 +1528,10 @@ async function scanDeposits() {
       await kvSet('bsc_scan_block', to); from = to + 1;
     }
   } catch (e) {
+    scanFails++; scanLastErr = e.message;
     if (Date.now() - scanErrAt > 3600e3) { scanErrAt = Date.now(); console.error('Detección de depósitos USDT:', e.message); }
+    // 10 fallas seguidas (~5 min) = se perdió la conexión con la red: se detienen los abonos automáticos. Una falla NUNCA abona nada.
+    if (scanFails >= 10) await tripSafety(`No se puede consultar la red BSC desde hace varios minutos (${e.message}).`).catch(() => {});
   } finally { scanning = false; }
 }
 /** Guarda (últimos 40) los pagos que llegaron a tu billetera y no se pudieron asignar a nadie, para que los resuelvas a mano. */
@@ -1397,6 +1549,13 @@ async function creditTagged(t) {
   const u = await C.users.findOne({ _id: req.user_id, role: 'reseller' });
   if (!u || !u.active) return false;
   const cents = req.amount_cents, chain = { from: t.from, cents: t.cents, block: t.block };
+  const ds = await depositState();
+  if (!ds.autoCredit) { // modo manual, pausado o seguridad: se guarda el pago encontrado (con su hash, una sola vez) y lo aprueba el admin
+    const why = ds.mode === 'paused' ? 'depósitos en PAUSA' : ds.mode === 'manual' ? 'modo MANUAL' : 'MODO SEGURIDAD';
+    const ok = await C.topup_requests.updateOne({ _id: req._id, status: 'pending', tx_hash: { $exists: false } }, { $set: { tx_hash: t.tx, chain, verify: 'found', verify_msg: `Pago exacto detectado en BSC; no se abonó solo (${why}). Revísalo y apruébalo.` } }).catch(e => { if (isDup(e)) return null; throw e; });
+    if (ok && ok.modifiedCount) TG.notifyAdmins(`🔎 Pago USDT detectado ${depRef(req._id)}: ${u.username} ${(cents / 100).toFixed(2)} USDT desde ${short(t.from)}.\nNo se abonó solo (${why}). Apruébalo en el panel.`).catch(() => {});
+    return true;
+  }
   const done = await withTx(async s => {
     const ch = await C.topup_requests.updateOne({ _id: req._id, status: 'pending' }, { $set: { status: 'approved', approved_cents: cents, chain, verify: 'ok', verify_msg: 'Pago exacto detectado en BSC', tx_hash: t.tx, admin_note: 'Abonado automáticamente (monto exacto)', decided_at: now() } }, { session: s });
     if (!ch.modifiedCount) return false;
@@ -1427,7 +1586,8 @@ const trOut = (r, admin) => ({ id: r._id, method: r.method || 'usdt', currency: 
   note: r.note, status: r.status, admin_note: r.admin_note, has_image: !!(r.has_image || r.image), created_at: fmt(r.created_at), decided_at: fmt(r.decided_at),
   pay_amount: r.expect_e4 && r.status === 'pending' ? (r.expect_e4 / 1e4).toFixed(2) : null, expires_at: r.expect_e4 && r.status === 'pending' && r.expires_at ? fmt(r.expires_at) : null,
   tx_hash: r.tx_hash || null, verify: r.verify || 'manual', verify_msg: r.verify_msg || null,
-  chain_amount: r.chain ? r.chain.cents / 100 : null, chain_from: admin && r.chain ? r.chain.from : undefined });
+  chain_amount: r.chain ? r.chain.cents / 100 : null, chain_from: admin && r.chain ? r.chain.from : undefined,
+  ref: depRef(r._id), tx_ref: r.tx_ref || null, phone: r.phone || null, need_image: !!r.need_image, is_client: !!r.is_client, decided_by: admin ? r.decided_by || null : undefined });
 /** Auditoría: compara la fecha REAL de cada pago USDT abonado con la fecha de la solicitud. Un pago mucho más viejo que su solicitud
  *  es casi seguro un hash viejo reclamado por otra persona. Solo el dueño. */
 route('GET', '/api/admin/audit-deposits', 'admin', async (req, res) => {
@@ -1463,9 +1623,11 @@ route('GET', '/api/admin/topup-requests', 'staff', async (req, res) => {
   if (['pending', 'approved', 'rejected'].includes(sp.get('status'))) f.status = sp.get('status');
   const dr = dateRange(sp.get('from'), sp.get('to')); if (dr) f.created_at = dr;
   const us = new Map((await C.users.find({}, { projection: { store_logo: 0 } }).toArray()).map(x => [x._id, x.username]));
-  let rs = await C.topup_requests.find(f, { projection: { image: 0 } }).sort({ _id: -1 }).limit(q || method ? 3000 : limit).toArray();
+  let rs = await C.topup_requests.find(f, { projection: { image: 0 } }).sort({ _id: -1 }).limit(q || method || sp.get('kind') || sp.get('found') ? 3000 : limit).toArray();
   if (method) rs = rs.filter(r => (r.method || 'usdt') === method);
-  if (q) rs = rs.filter(r => [r._id, '#' + r._id, us.get(r.user_id), r.note, r.tx_hash, r.admin_note].map(x => x ?? '').join(' ').toLowerCase().includes(q));
+  const kind = sp.get('kind'); if (kind === 'client') rs = rs.filter(r => r.is_client); else if (kind === 'reseller') rs = rs.filter(r => !r.is_client);
+  if (sp.get('found') === '1') rs = rs.filter(r => r.verify === 'found');
+  if (q) rs = rs.filter(r => [r._id, '#' + r._id, depRef(r._id), us.get(r.user_id), r.note, r.tx_hash, r.tx_ref, r.phone, r.admin_note].map(x => x ?? '').join(' ').toLowerCase().includes(q));
   rs = rs.slice(0, limit);
   send(res, 200, rs.map(r => ({ ...trOut(r, true), username: us.get(r.user_id),
     wallet_owner: null })));
@@ -1481,6 +1643,7 @@ route('POST', '/api/admin/topup-recheck', 'staff', async (req, res, _u, b) => {
 });
 route('POST', '/api/admin/topup-decide', 'staff', async (req, res, admin, b) => {
   const id = Number(b.id), approve = !!b.approve;
+  if (approve && (await getSettings()).deposit_mode === 'paused') return send(res, 409, { error: 'Los depósitos están en PAUSA: no se abona nada. Cambia el estado de los depósitos para aprobar.' });
   try {
     const r = await withTx(async s => {
       const t = await C.topup_requests.findOne({ _id: id, status: 'pending' }, { session: s });
@@ -1494,7 +1657,9 @@ route('POST', '/api/admin/topup-decide', 'staff', async (req, res, admin, b) => 
         const lim = Number(normPerms(admin.perms || {})['max_' + cur]) * 100;
         if (cents > lim) throw httpErr(403, `Supera tu límite de aprobación (${fmtCur(lim, cur)}). Pídele al dueño que lo apruebe.`);
       }
-      await C.topup_requests.updateOne({ _id: id }, { $set: { status: approve ? 'approved' : 'rejected', approved_cents: cents, admin_note: String(b.note || '').slice(0, 200) || null, decided_at: now(), by_admin: 1 } }, { session: s });
+      // Solo cambia si sigue pendiente: dos aprobaciones a la vez nunca abonan dos veces
+      const ch = await C.topup_requests.updateOne({ _id: id, status: 'pending' }, { $set: { status: approve ? 'approved' : 'rejected', approved_cents: cents, admin_note: String(b.note || '').slice(0, 200) || null, decided_at: now(), by_admin: 1, decided_by: admin.username, need_image: 0 } }, { session: s });
+      if (!ch.modifiedCount) throw httpErr(409, 'Esa solicitud ya fue revisada por otra persona.');
       if (approve) {
         await addBalance(s, t.user_id, cents, cur);
         await ledger(s, t.user_id, cents, 'topup', 'req-' + id, `Solicitud #${id} aprobada por ${admin.username}`, cur, admin.role === 'subadmin' ? admin.id : null);
@@ -1512,11 +1677,20 @@ route('POST', '/api/admin/topup-decide', 'staff', async (req, res, admin, b) => 
       }
     }
     if (admin.role === 'subadmin') { const tu = await C.users.findOne({ _id: r.user_id }); TG.notifyAdmins(`👤 ${admin.username} (sub-admin) ${approve ? 'APROBÓ' : 'rechazó'} la solicitud #${id} de ${tu ? tu.username : '?'}${approve ? ': +' + fmtCur(r.cents, r.cur) : ''}`).catch(() => {}); }
-    TG.notifyUser(r.user_id, approve ? `✅ Se te abonaron ${fmtCur(r.cents, r.cur)} (solicitud #${id}).` : `❌ Tu solicitud de saldo #${id} fue rechazada.${b.note ? '\n' + b.note : ''}`).catch(() => {});
+    TG.notifyUser(r.user_id, approve ? `✅ Se te abonaron ${fmtCur(r.cents, r.cur)} (depósito ${depRef(id)}).` : `❌ Tu depósito ${depRef(id)} fue rechazado.${b.note ? '\nMotivo: ' + b.note : ''}`).catch(() => {});
   } catch (e) { return send(res, e.http || 500, { error: e.http ? e.message : 'Error interno' }); }
   send(res, 200, { ok: true });
 });
 
+/** Pedirle al cliente una captura nueva (la solicitud sigue pendiente). */
+route('POST', '/api/admin/topup-recapture', 'staff', async (req, res, admin, b) => {
+  const id = Number(b.id), note = String(b.note || '').trim().slice(0, 200) || 'La captura no se ve bien. Manda otra.';
+  const r = await C.topup_requests.updateOne({ _id: id, status: 'pending', method: { $in: ['transfer', 'mobile'] } }, { $set: { need_image: 1, admin_note: note, verify_msg: 'Se pidió una captura nueva', recapture_by: admin.username } });
+  if (!r.matchedCount) return send(res, 404, { error: 'Solicitud no encontrada, ya revisada o no lleva captura.' });
+  const t = await C.topup_requests.findOne({ _id: id }, { projection: { image: 0 } });
+  TG.notifyUser(t.user_id, `📷 Necesitamos otra captura de tu depósito ${depRef(id)}.\n${note}\nEntra a la web → Depósitos para subirla.`).catch(() => {});
+  send(res, 200, { ok: true });
+});
 /** Rechaza de una vez los pagos "esperando" de cuentas que nunca han tenido un pago aprobado (spam), con más de 30 min sin pagar. */
 route('POST', '/api/admin/topup-reject-spam', 'staff', async (req, res, admin) => {
   const old = new Date(Date.now() - 30 * 60e3);
@@ -2009,6 +2183,10 @@ const server = http.createServer(async (req, res) => {
         if (user.role === 'subadmin' && !user.totp_on && !GATE_OK.has(ap) && (await getSettings()).require_2fa)
           return send(res, 403, { error: 'El dueño exige verificación en dos pasos. Actívala en Mi cuenta.' });
         if (user.role === 'subadmin') user.perms = normPerms(user.perms || {});
+        if (user.is_client) { // cliente normal: su margen sale del ajuste "Márgenes y precios", no de su cuenta
+          const stc = await getSettings();
+          user.client_markup = stc.client_markup; user.res_markup = stc.default_markup; user.markup_pct = stc.client_markup; user.min_margin_cents = 0;
+        }
         if (user.parent_id) { // cuenta asistente: compra con el margen de su revendedor y se apaga si el revendedor está desactivado
           const par = await C.users.findOne({ _id: user.parent_id, role: 'reseller' });
           if (!par || !par.active) return send(res, 403, { error: 'La cuenta de tu revendedor está desactivada. Habla con él.' });

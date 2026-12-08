@@ -43,6 +43,9 @@ async function connect() {
   await C.topup_requests.createIndex({ status: 1, verify: 1 });
   await C.wallets.createIndex({ user_id: 1 });
   await C.audit.createIndex({ at: -1 });
+  // depósitos de clientes: búsqueda de duplicados (número de transacción y captura)
+  await C.topup_requests.createIndex({ tx_ref: 1 }, { sparse: true });
+  await C.topup_requests.createIndex({ img_sha: 1 }, { sparse: true });
   await C.audit.createIndex({ action: 1, _id: -1 });
   await C.audit.createIndex({ role: 1, _id: -1 });
   for (const n of ['users', 'ledger', 'products', 'orders', 'topup_requests', 'audit'])
