@@ -673,7 +673,7 @@ body.yx header::before,body.yx header::after{display:none!important}
 body.yx .brand img{width:44px!important;height:44px!important;border-radius:50%!important;border:0!important;box-shadow:0 0 0 2px #ffffff22,0 6px 16px -6px #000!important;background:#fff}
 body.yx .brand b,body.yx .bn{font-family:"Bricolage Grotesque",sans-serif!important;font-weight:800!important;font-size:1.3rem!important;letter-spacing:-.02em;color:var(--y-ink)!important;-webkit-text-fill-color:currentColor!important;background:none!important;text-shadow:none!important;font-style:normal!important;text-transform:none!important}
 body.yx .bn em{font-style:normal!important;color:var(--y-ink)!important}
-body.yx .bn::after{content:"+53";display:inline-block;margin-left:8px;vertical-align:middle;font-size:.7rem;font-weight:800;line-height:1;padding:.28rem .45rem;border-radius:999px;color:var(--on-coin);background:var(--coin)}
+body.yx .bn::after{content:"";margin-left:8px;vertical-align:middle;font-size:.7rem;font-weight:800;line-height:1;padding:.28rem .45rem;border-radius:999px;color:var(--on-coin);background:var(--coin)}
 body.yx #who .acct,body.yx #who a{background:var(--y-sf)!important;border:1px solid var(--y-line)!important;box-shadow:none!important;border-radius:999px!important;color:var(--y-ink)!important}
 /* tarjetas */
 body.yx .card:not(.login){background:var(--y-sf)!important;border:1.5px solid var(--y-line)!important;border-radius:18px!important;box-shadow:0 10px 30px -18px #000!important}
@@ -683,7 +683,7 @@ body.yx .mut{color:var(--y-mut)!important}
 body.yx input,body.yx select,body.yx textarea{background:#12142a!important;border:1.5px solid var(--y-line)!important;color:var(--y-ink)!important;border-radius:14px!important;box-shadow:none!important}
 body.yx input:focus,body.yx select:focus,body.yx textarea:focus{border-color:var(--coin)!important;outline:none}
 /* botones: dorado principal, oscuro secundario */
-body.yx button:not(.sec):not(.ghost):not(.chip):not(.red):not(.grn):not(.dark):not(.qb):not(.evx):not(.evfab):not(.pk):not(.gtile):not(.hm-game):not(.hm-link):not(.lnk):not(.paywith button):not(.dock button):not(.acct):not(.pkitem):not(.clr){background:linear-gradient(90deg,#ffd76a,var(--coin) 55%,#f0a400)!important;color:var(--on-coin)!important;border:0!important;border-radius:14px!important;box-shadow:0 8px 20px -10px #ffc83d99,inset 0 1px 0 #ffffff80!important;font-weight:800!important;text-shadow:none!important}
+body.yx button:not(.sec):not(.ghost):not(.chip):not(.red):not(.grn):not(.dark):not(.gback):not(.gchange):not(.gname):not(.gpill):not(.reg):not(.qb):not(.evx):not(.evfab):not(.pk):not(.gtile):not(.hm-game):not(.hm-link):not(.lnk):not(.paywith button):not(.dock button):not(.acct):not(.pkitem):not(.clr){background:linear-gradient(90deg,#ffd76a,var(--coin) 55%,#f0a400)!important;color:var(--on-coin)!important;border:0!important;border-radius:14px!important;box-shadow:0 8px 20px -10px #ffc83d99,inset 0 1px 0 #ffffff80!important;font-weight:800!important;text-shadow:none!important}
 body.yx button.sec,body.yx button.dark,body.yx .chip:not(.on){background:var(--y-sf2)!important;color:var(--y-ink)!important;border:1.5px solid var(--y-line)!important;box-shadow:none!important;border-radius:14px!important}
 body.yx .chip.on{background:linear-gradient(90deg,#ffd76a,var(--coin) 55%,#f0a400)!important;color:var(--on-coin)!important;border:0!important;box-shadow:none!important}
 body.yx button.ghost{background:transparent!important;color:var(--coin)!important;box-shadow:none!important;border:0!important}
@@ -782,6 +782,36 @@ body.yx #dock button{box-shadow:none!important;background:transparent!important;
 body.yx #dock button[aria-current=page]{background:linear-gradient(90deg,#ffd76a,#ffc83d 55%,#f0a400)!important;box-shadow:0 6px 16px -8px #ffc83d!important}
 body.yx .hm-game,body.yx .gtile,body.yx .pk,body.yx .hm-link{box-shadow:none!important}
 body.yx .gtile.on,body.yx .pk.on{box-shadow:0 0 0 1px var(--coin),0 10px 24px -12px #ffc83d!important}
+body.yx .bn::after{display:none!important}
+body.yx button.reg{background:var(--y-sf)!important;border:1.5px solid var(--y-line)!important;color:var(--y-ink)!important;box-shadow:none!important;border-radius:16px!important}
+body.yx button.reg:active{border-color:var(--coin)!important}
+/* juegos solo con nombre, juego abierto, datos del jugador y pago al momento */
+.gamelist{display:flex;flex-direction:column;gap:8px}
+.gname{display:flex!important;align-items:center;justify-content:space-between;width:100%;padding:15px 16px!important;min-height:0!important;border-radius:16px!important;background:var(--y-sf)!important;border:1.5px solid var(--y-line)!important;color:var(--y-ink)!important;box-shadow:none!important;font-size:1.05rem!important;font-weight:800!important;text-align:left;transition:border-color .2s,transform .15s;animation:hmIn .3s ease-out both}
+.gname i{font-style:normal;font-size:1.4rem;color:var(--coin)}
+.gname:active{transform:scale(.98);border-color:var(--coin)!important}
+.gpill{flex:none;scroll-snap-align:start;padding:10px 16px!important;min-height:0!important;border-radius:999px!important;background:var(--y-sf)!important;border:1.5px solid var(--y-line)!important;color:var(--y-ink)!important;box-shadow:none!important;font-weight:800!important;font-size:.92rem!important;white-space:nowrap}
+.gopen{display:flex;align-items:center;gap:10px;padding:10px 10px 10px 8px;margin:2px 0 6px;border-radius:18px;background:linear-gradient(160deg,#2a1f6b,#1b1e3a 70%);border:1.5px solid #6a55d8;animation:hmIn .3s ease-out both}
+.gopen b{flex:1;font-size:1.25rem;font-weight:800;letter-spacing:-.01em;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gopen .gback{width:40px;height:40px;min-height:0!important;padding:0!important;border-radius:12px!important;background:#ffffff14!important;border:0!important;color:var(--y-ink)!important;box-shadow:none!important;font-size:1.5rem!important;line-height:1}
+.gopen .gchange{padding:8px 12px!important;min-height:0!important;border-radius:999px!important;background:#ffffff14!important;border:1px solid #ffffff26!important;color:var(--coin)!important;box-shadow:none!important;font-size:.8rem!important;font-weight:800!important}
+.selpk{display:flex;align-items:center;gap:8px;padding:10px 12px;margin:0 0 10px;border-radius:14px;background:#ffc83d14;border:1.5px dashed #ffc83d66}
+.selpk span{color:var(--y-mut);font-size:.8rem}.selpk b{flex:1;font-weight:800}.selpk em{font-style:normal;font-weight:900;color:var(--coin)}
+.pflds{display:grid;gap:10px;margin-bottom:10px}
+.pfld{display:grid;gap:6px}.pfld span{font-size:.85rem;font-weight:800;color:#c9cdea}
+.pfld input,.pfld select{min-height:50px;font-size:1.02rem!important}
+.paysum3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.paysum3>div{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 4px;border-radius:14px;background:var(--y-sf2,#221f4d);border:1.5px solid var(--y-line,#2b2f52);text-align:center}
+.paysum3 span{font-size:.72rem;color:var(--y-mut);font-weight:700}.paysum3 b{font-size:.95rem;font-weight:900;overflow-wrap:anywhere}
+.paysum3 .falta{border-color:#ef444488;background:#ef44441a}.paysum3 .falta b{color:#fca5a5}.paysum3 .ok b{color:#4ade80}
+body.yx button.paybtn{width:100%;min-height:56px!important;font-size:1.08rem!important;margin-top:12px}
+body.yx button.paybtn.need{background:linear-gradient(90deg,#7b5cff,#5b3fe0)!important;color:#fff!important;box-shadow:0 10px 24px -12px #7b5cff!important}
+.pendbuy{padding:14px;margin:0 0 14px;border-radius:18px;background:#7b5cff1f;border:1.5px solid #7b5cff88;display:grid;gap:6px;animation:hmIn .3s ease-out both}
+.pendbuy.ready{background:#22c55e1a;border-color:#22c55e99;box-shadow:0 0 22px -8px #22c55e}
+.pbh{display:flex;align-items:center;justify-content:space-between;gap:8px}.pbh button{min-height:0!important;padding:4px 8px!important;font-size:.8rem!important}
+.pendbuy .big{margin-top:6px}
+.pfban{display:grid;gap:3px;padding:12px 14px;margin:0 0 12px;border-radius:16px;background:linear-gradient(160deg,#2a1f6b,#1b1e3a);border:1.5px solid #ffc83d99;box-shadow:0 0 20px -8px #ffc83d}
+.pfban span{font-size:.86rem;color:#d8dcf5}
 </style><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=Sora:wght@600;700;800&display=swap" rel="stylesheet"></head><body>
 <div id="xmas" aria-hidden="true"><i></i><i></i><i></i></div><script>(function(){var d=new Date(),m=d.getMonth(),n=d.getDate();if(m===11||(m===0&&n<=6))document.documentElement.classList.add("xmas");})();</script>
 <header><div class="brand"><img src="logo.jpg" alt=""><b><span class="bn">Shop <em>Fast</em></span></b></div><span id="who"></span></header>

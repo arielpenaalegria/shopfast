@@ -594,7 +594,16 @@ let cart = [];
 const cartLoad = u => { try { cart = JSON.parse(localStorage.getItem('cart_' + u) || '[]').filter(i => i && i.pid && i.qty > 0 && i.target && i.cur); } catch { cart = []; } };
 const cartSave = u => { try { localStorage.setItem('cart_' + u, JSON.stringify(cart)); } catch {} };
 const mulP = (x, n, c) => c === 'usdt' ? Math.round(x * n * 100) / 100 : x * n;
-let scrollTo3 = false, rtab = 'inicio';
+let scrollTo3 = false, rtab = 'inicio', depPrefill = null;
+/** Nombre bonito de los datos que pide el juego (el proveedor manda claves como game_user_id). */
+const fieldLabel = f => { const k = String(f.key || '').toLowerCase(), l = String(f.label || '');
+  if (/^(game_)?user_?id$|player_?id|uid|^id$/.test(k) || /user_?id/i.test(l)) return 'ID del jugador';
+  if (/zone|server|servidor/.test(k)) return 'Servidor / zona'; if (/nick|name/.test(k)) return 'Nombre en el juego';
+  if (/phone|tel/.test(k)) return 'Teléfono'; if (/email/.test(k)) return 'Correo';
+  return /_/.test(l) || l === k ? l.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase()) : l; };
+const pendKey = () => 'pendBuy_' + (ME && ME.username || '');
+const pendGet = () => { try { const v = JSON.parse(localStorage.getItem(pendKey()) || 'null'); return v && Date.now() - v.at < 3 * 864e5 ? v : null; } catch { return null; } };
+const pendSave = v => { try { v ? localStorage.setItem(pendKey(), JSON.stringify(v)) : localStorage.removeItem(pendKey()); } catch {} };
 async function resellerView() {
   clearTimeout(timer); document.body.classList.add('yx');
   const [me, products, orders, led, reqs, extra, dep] = await Promise.all([api('GET', '/api/me'), api('GET', '/api/products'), api('GET', '/api/orders'),
@@ -606,7 +615,7 @@ async function resellerView() {
   const out = $('app'); out.replaceChildren();
   const byId = new Map(products.map(p => [p.id, p]));
   const fams = groupBy(products, p => p.family);
-  if (!fams.has(pick.family)) pick.family = fams.keys().next().value || null;
+  if (pick.family && !fams.has(pick.family)) pick.family = null; // ya no se abre un juego solo: el cliente elige de la lista
   const box = el('div'), vbox = el('div');
   if (flash) { msg(box, flash[0], flash[1]); flash = null; }
 
@@ -619,11 +628,17 @@ async function resellerView() {
     if (!curOk.includes(payCur)) payCur = curOk[0] || 'usdt';
     const vis = products.filter(p => priceIn(p, payCur) != null);
     const fams = groupBy(vis, p => p.family);
-    if (!fams.has(pick.family)) { pick.family = fams.keys().next().value || null; pick.variant = null; pick.product = null; }
+    if (pick.family && !fams.has(pick.family)) { pick.family = null; pick.variant = null; pick.product = null; }
     const stepH = (n, t) => el('div', { class: 'step-h' }, el('span', { class: 'sn' }, String(n)), el('b', {}, t));
-    put(buy, stepH(1, 'Elige el juego'),
-      el('div', { class: 'gamegrid' }, ...[...fams.keys()].map(f => el('button', { class: 'gtile' + (f === pick.family ? ' on' : ''), onclick: () => { pick.family = f; pick.variant = null; pick.product = null; renderBuy(); } }, gameBadge(f), el('span', {}, f)))));
-    put(buy, el('div', { class: 'paylbl' }, 'Pagar con'),
+    pendingCard();
+    if (!pick.family) { // lista de juegos, solo con el nombre
+      put(buy, stepH(1, 'Elige el juego'), el('div', { class: 'gamelist' }, ...[...fams.keys()].sort((a, b) => a.localeCompare(b)).map(f => el('button', { class: 'gname', onclick: () => { pick.family = f; pick.variant = null; pick.product = null; renderBuy(); window.scrollTo(0, 0); } }, el('span', {}, f), el('i', {}, '›')))));
+      return;
+    }
+    // juego abierto: se oculta lo demás y solo sale este juego
+    put(buy, el('div', { class: 'gopen' }, el('button', { class: 'gback', 'aria-label': 'Volver a los juegos', onclick: () => { pick.family = null; pick.variant = null; pick.product = null; renderBuy(); window.scrollTo(0, 0); } }, '‹'),
+      el('b', {}, pick.family), el('button', { class: 'gchange', onclick: () => { pick.family = null; pick.variant = null; pick.product = null; renderBuy(); window.scrollTo(0, 0); } }, 'Cambiar juego')));
+    put(buy, stepH(1, 'Pagar con'),
       el('div', { class: 'seg paywith' }, ...curOk.map(c => el('button', { type: 'button', class: c === payCur ? 'on' : '',
         onclick: () => { payCur = c; try { localStorage.setItem('payCur', c); } catch {} pick.product = null; renderBuy(); } },
         el('span', { class: 'si' }, CUR_ICON[c]), el('span', { class: 'sl' }, CUR_LONG[c]), el('small', {}, money(bal[c], c))))));
@@ -657,10 +672,11 @@ async function resellerView() {
     if (!p) return;
     const inputs = {};
     const fields = p.fields.map(f => {
+      const lb = fieldLabel(f);
       const inp = f.type === 'select'
-        ? el('select', {}, el('option', { value: '' }, f.label + '…'), ...(f.options || []).map(o => el('option', { value: o.value }, o.label)))
-        : el('input', { placeholder: f.label, autocomplete: 'off', inputmode: /phone|tel|id/i.test(f.key) ? 'numeric' : null });
-      inputs[f.key] = inp; return inp;
+        ? el('select', { 'aria-label': lb }, el('option', { value: '' }, lb + '…'), ...(f.options || []).map(o => el('option', { value: o.value }, o.label)))
+        : el('input', { placeholder: 'Escribe tu ' + lb, 'aria-label': lb, autocomplete: 'off', inputmode: /phone|tel|id/i.test(f.key) ? 'numeric' : null });
+      inputs[f.key] = inp; return el('label', { class: 'pfld' }, el('span', {}, (/id/i.test(f.key) ? '👤 ' : '🌐 ') + lb), inp);
     });
     const fillWith = t => { for (const [k, i] of Object.entries(inputs)) if (t && t[k] !== undefined) i.value = t[k]; };
     if (pick.fill) { fillWith(pick.fill); pick.fill = null; }
@@ -694,18 +710,24 @@ async function resellerView() {
     const btn = el('button', { class: 'big' }), cbtn = el('button', { type: 'button', class: 'sec' }, '🛒 Agregar al carrito');
     const payBox = el('div');
     const totalNow = () => mulP(priceOf(payCur), qty, payCur);
+    const lack = () => { const d = totalNow() - bal[payCur]; return d <= 0 ? 0 : payCur === 'usdt' ? Math.ceil(d * 100 - 1e-6) / 100 : Math.ceil(d - 1e-6); };
+    const canDep = !ASIS && methods.some(m => m[0] === payCur) && !susp[payCur] && !DPAUSE;
     const renderPay = () => {
-      const tot = totalNow(), enough = bal[payCur] >= tot;
-      btn.textContent = qty > 1 ? `Enviar ${qty} · ${money(tot, payCur)}` : `Enviar · ${money(tot, payCur)}`;
-      payBox.replaceChildren(); put(payBox, el('div', { class: 'paysum' + (enough ? '' : ' low') },
-        el('span', {}, CUR_ICON[payCur] + ' Tu saldo disponible'), el('b', {}, money(bal[payCur], payCur))),
-        enough ? null : el('div', { class: 'msg err', style: 'margin:8px 0 0' }, `No te alcanza el saldo ${CUR_LONG[payCur]}. Cambia el tipo de pago arriba o pide saldo.`));
+      const tot = totalNow(), need = lack();
+      btn.className = 'big paybtn' + (need ? ' need' : '');
+      btn.textContent = !need ? `⚡ Pagar · ${money(tot, payCur)}` : canDep ? `💳 Depositar ${money(need, payCur)} y comprar` : `Saldo insuficiente`;
+      btn.disabled = !!need && !canDep;
+      payBox.replaceChildren(); put(payBox, el('div', { class: 'paysum3' },
+        el('div', {}, el('span', {}, 'Total'), el('b', {}, money(tot, payCur))),
+        el('div', {}, el('span', {}, 'Tu saldo ' + CUR_S[payCur]), el('b', {}, money(bal[payCur], payCur))),
+        need ? el('div', { class: 'falta' }, el('span', {}, 'Te falta'), el('b', {}, money(need, payCur))) : el('div', { class: 'ok' }, el('span', {}, 'Queda'), el('b', {}, money(bal[payCur] - tot, payCur)))),
+        need ? el('div', { class: 'msg warn', style: 'margin:8px 0 0' }, canDep ? `Toca el botón: te llevamos a depositar ${money(need, payCur)} por ${METHOD_L[payCur]}. Cuando se abone, la compra queda lista para pagar con un toque.` : ASIS ? 'Pídele saldo a tu revendedor.' : `No se puede depositar por ${METHOD_L[payCur]} ahora. Elige otro método arriba.`) : null);
     };
     renderPay();
     const readTarget = () => {
       const t = target();
       const empty = p.fields.find(f => !String(t[f.key] || '').trim());
-      if (empty) { msg(vbox, `Falta: ${empty.label}`, 'err'); inputs[empty.key].focus(); return null; }
+      if (empty) { msg(vbox, `Falta: ${fieldLabel(empty)}`, 'err'); inputs[empty.key].focus(); return null; }
       for (const k of Object.keys(t)) t[k] = String(t[k]).trim();
       return t;
     };
@@ -719,8 +741,14 @@ async function resellerView() {
     };
     btn.onclick = async () => {
       const t = readTarget(); if (!t) return;
-      const tot = totalNow();
-      if (bal[payCur] < tot) { msg(vbox, `Saldo ${CUR_LONG[payCur]} insuficiente. Elige otro saldo o pide saldo.`, 'err'); return; }
+      const tot = totalNow(), need = lack();
+      if (need) { // sin saldo: se guarda la compra y se va a depositar justo lo que falta por el método elegido
+        if (!canDep) return msg(vbox, `Saldo ${CUR_LONG[payCur]} insuficiente.`, 'err');
+        pendSave({ pid: p.id, target: t, qty, cur: payCur, at: Date.now() });
+        depPrefill = { method: payCur, amount: need, product: `${qty > 1 ? qty + ' × ' : ''}${shortName(p.name)}` };
+        try { sessionStorage.setItem('depM', payCur); } catch {}
+        rtab = 'saldo'; window.scrollTo(0, 0); resellerView(); return;
+      }
       if (!confirm(`¿Enviar ${qty > 1 ? qty + ' × ' : ''}${p.name}\na ${Object.values(t).join(' · ')}\n\nSe pagará con saldo ${CUR_LONG[payCur]}: ${money(tot, payCur)}?`)) return;
       btn.disabled = cbtn.disabled = true;
       let ok = 0, unk = 0, err = null;
@@ -735,14 +763,32 @@ async function resellerView() {
       pick.product = null; pick.qty = 1;
       resellerView();
     };
-    const step3 = el('h3', {}, (n + 1) + '. Datos del jugador · ' + shortName(p.name));
-    put(buy, step3,
+    const step3 = stepH(n + 1, 'Datos del jugador');
+    put(buy, step3, el('div', { class: 'selpk' }, el('span', {}, 'Elegiste'), el('b', {}, shortName(p.name)), el('em', {}, money(priceOf(payCur), payCur))),
       recent.length ? el('div', { class: 'recents' }, el('span', { class: 'mut', style: 'align-self:center' }, 'Recientes:'),
         ...recent.map(t => el('button', { class: 'chip', onclick: () => fillWith(t) }, Object.values(t).join(' · ')))) : null,
-      el('div', { class: 'row' }, ...fields), stepper, payBox, el('div', { class: 'row' }, vbtn, cbtn), btn, vbox);
+      el('div', { class: 'pflds' }, ...fields), el('div', { class: 'row' }, vbtn, cbtn), stepper, payBox, btn, vbox);
     if (scrollTo3) { scrollTo3 = false; setTimeout(() => { step3.scrollIntoView({ behavior: 'smooth', block: 'start' }); if (!recent.length && fields[0]) fields[0].focus(); }, 50); }
   };
 
+  /** Compra guardada mientras el cliente deposita: cuando el saldo alcanza, se paga con un toque. */
+  function pendingCard() {
+    const pb = pendGet(); if (!pb) return;
+    const p = byId.get(pb.pid), pr = p && priceIn(p, pb.cur);
+    if (!p || pr == null) { pendSave(null); return; }
+    const tot = mulP(pr, pb.qty, pb.cur), ok = bal[pb.cur] >= tot, m = el('div');
+    const go = el('button', { class: 'big' }, ok ? `⚡ Pagar ahora · ${money(tot, pb.cur)}` : `Esperando tu depósito…`); go.disabled = !ok;
+    go.onclick = async () => {
+      go.disabled = true; let n = 0, err = null;
+      for (let k = 0; k < pb.qty; k++) { try { await api('POST', '/api/orders', { product_id: pb.pid, target: pb.target, currency: pb.cur }); n++; } catch (e) { err = e.message; break; } }
+      pendSave(null);
+      flash = err ? [n ? `Se enviaron ${n} de ${pb.qty}. Se detuvo: ${err}` : err, 'err'] : [`✅ Compra pagada: ${pb.qty > 1 ? pb.qty + ' × ' : ''}${shortName(p.name)}. Se está procesando.`, 'ok'];
+      rtab = 'historial'; resellerView();
+    };
+    put(buy, el('div', { class: 'pendbuy' + (ok ? ' ready' : '') }, el('div', { class: 'pbh' }, el('b', {}, ok ? '✅ Ya tienes saldo para tu compra' : '⏳ Compra pendiente de depósito'), el('button', { class: 'ghost', onclick: () => { pendSave(null); renderBuy(); } }, 'Descartar')),
+      el('div', {}, `${pb.qty > 1 ? pb.qty + ' × ' : ''}${shortName(p.name)} → ${Object.values(pb.target).join(' · ')}`), el('div', { class: 'mut' }, `Total ${money(tot, pb.cur)} · tu saldo ${money(bal[pb.cur], pb.cur)}`), go, m,
+      ok ? null : el('button', { class: 'sec sm', style: 'margin-top:8px', onclick: () => { rtab = 'saldo'; resellerView(); } }, 'Ver mi depósito')));
+  }
   // "Repetir": vuelve a elegir el mismo paquete con los mismos datos
   const repeat = o => {
     const p = byId.get(o.product_id);
@@ -758,7 +804,9 @@ async function resellerView() {
   if (!methods.some(m => m[0] === depMethod)) depMethod = methods.length ? methods[0][0] : null;
   /** Construye el formulario de depósito según el método elegido. */
   function depositForm(method) {
-    const reqBox = el('div');
+    const reqBox = el('div'), pf = depPrefill && depPrefill.method === method ? depPrefill : null;
+    if (pf) depPrefill = null;
+    const pfBanner = pf ? el('div', { class: 'pfban' }, el('b', {}, '🛒 Para pagar ' + pf.product), el('span', {}, `Deposita ${money(pf.amount, method)} por ${METHOD_L[method]}. Cuando se abone, vuelve a Recargas y paga con un toque.`)) : null;
     const proof = proofPicker(m => msg(reqBox, m, 'err'));
     const note = el('input', { placeholder: 'Nota (opcional)', maxlength: '300' });
     const submit = async (btn, body, waitText) => {
@@ -773,6 +821,7 @@ async function resellerView() {
 
     if (method === 'usdt') {
       const amount = el('input', { type: 'number', inputmode: 'decimal', min: '0.01', step: '0.01', placeholder: 'Cuánto USDT vas a enviar (desde 0.01)' });
+      if (pf && pf.method === 'usdt') amount.value = pf.amount.toFixed(2);
       const copyBtn = el('button', { class: 'sec sm' }, 'Copiar dirección');
       copyBtn.onclick = async () => { try { await navigator.clipboard.writeText(dep.wallet); copyBtn.textContent = '✓ Copiada'; } catch { prompt('Copia:', dep.wallet); } };
       const warn = el('div', { class: 'msg err', style: 'margin:0 0 10px' }, '⚠ Solo USDT por la red BSC (BEP20). Si envías por otra red el dinero se pierde.');
@@ -800,7 +849,7 @@ async function resellerView() {
             el('div', { class: 'tip' }, 'Si el monto no es exacto, no se reconoce solo. Si envías desde un exchange con comisión de retiro, asegúrate de que a la billetera le llegue ese monto.'));
         };
         const qa = el('div', { class: 'qa' }, ...[5, 10, 20, 50].map(v => el('button', { type: 'button', class: 'chip', onclick: () => { amount.value = v; } }, v + ' USDT')));
-        return el('div', {}, ...mine.map(payCard),
+        return el('div', {}, pfBanner, ...mine.map(payCard),
           el('div', { class: 'card' }, el('h3', { style: 'margin:0 0 4px' }, mine.length ? 'Otro depósito' : 'Depositar USDT'),
             el('div', { class: 'steps3' }, el('span', {}, el('b', {}, '1'), ' Monto'), el('span', {}, el('b', {}, '2'), ' Envías'), el('span', {}, el('b', {}, '3'), ' Se abona solo')),
             el('div', { class: 'netrow', style: 'margin:0 0 10px' }, el('span', {}, '🌐 Red BSC (BEP20)'), el('span', {}, '💲 Solo USDT')),
@@ -817,6 +866,7 @@ async function resellerView() {
     const info = method === 'transfer' ? dep.payment_transfer : dep.payment_mobile;
     const label = method === 'transfer' ? 'transferencia' : 'saldo móvil';
     const cupAmt = el('input', { type: 'number', inputmode: 'numeric', min: '1', step: '1', placeholder: 'Monto enviado en CUP' });
+    if (pf) cupAmt.value = String(Math.ceil(pf.amount));
     const equiv = el('div', { class: 'mut', style: 'margin:-2px 0 8px;font-weight:700;color:var(--ok)' });
     cupAmt.oninput = () => {
       const v = Math.floor(Number(cupAmt.value));
@@ -836,7 +886,8 @@ async function resellerView() {
       if (!proof.get()) return msg(reqBox, 'Adjunta la foto o captura del comprobante para que el admin pueda confirmar el pago.', 'err');
       submit(sendBtn, { method, amount_cup: String(v), tx_ref: txRef.value.trim(), phone: phone.value.trim() }, 'Enviando… (subiendo la foto)');
     };
-    return el('div', {},
+    if (pf) setTimeout(() => cupAmt.oninput && cupAmt.oninput(), 0);
+    return el('div', {}, pfBanner,
       card(`1. Envía por ${label} a:`, payInfo(info)),
       card('2. Avisa que ya pagaste',
         el('ol', { class: 'steps' }, el('li', {}, 'Escribe cuántos CUP enviaste.'), el('li', {}, 'Adjunta la captura o foto del comprobante.'), el('li', {}, `El admin lo confirma y se te abona en tu saldo ${CUR_LONG[method]}.`)),
@@ -928,7 +979,7 @@ async function resellerView() {
         el('p', {}, 'Elige el juego, escribe tu ID y paga con saldo móvil, CUP o USDT. La recarga se entrega sola.'),
         el('div', { class: 'hm-acts2' }, el('button', { class: 'gold', onclick: () => goTab('recargar') }, '⚡ Recargar ahora'), ASIS ? el('button', { class: 'dark', onclick: () => goTab('historial') }, 'Mis pedidos') : el('button', { class: 'dark', onclick: () => goTab('saldo') }, CLI ? 'Depositar' : 'Pedir saldo'))),
       gl.length ? el('div', { class: 'hm-sec' }, el('div', { class: 'hm-sech' }, el('b', {}, '🎮 Juegos'), gl.length > 3 ? el('span', {}, 'Desliza ›') : null),
-        el('div', { class: 'hm-scroll' }, ...gl.map(f => el('button', { class: 'hm-game', onclick: () => go(f) }, gameBadge(f, 'lg'), el('span', {}, f))))) : null,
+        el('div', { class: 'hm-scroll' }, ...gl.map(f => el('button', { class: 'gpill', onclick: () => go(f) }, f)))) : null,
       !CLI && !ASIS ? el('button', { class: 'hm-link', onclick: () => goTab('ventas') }, el('span', {}, '📈'), el('div', {}, el('b', {}, 'Mis ventas'), el('small', {}, 'Hoy, ayer, semana, mes y total consumido')), el('i', {}, '›')) : null,
       el('div', { class: 'hm-sec' }, el('div', { class: 'hm-sech' }, el('b', {}, '🧾 Últimos pedidos'), orders.length ? el('button', { class: 'lnk', onclick: () => goTab('historial') }, 'Ver todos ›') : null),
         recent.length ? el('div', { class: 'hm-orders' }, ...recent.map(o => el('div', { class: 'hm-o' }, gameBadge(byId.get(o.product_id)?.family || o.product_name, 'sm'),
