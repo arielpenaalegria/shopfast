@@ -299,12 +299,7 @@ api('GET', '/api/public-config').then(cfg => {
   };
   const toggle = el('button', { class: 'ghost', style: 'margin-top:12px', onclick: () => { form.classList.remove('hidden'); toggle.classList.add('hidden'); em.focus(); } }, '¿No tienes cuenta? Crear cuenta');
   $('login').append(toggle, form);
-  // Portada (como Yanolexis Shop): bienvenida con "Crear cuenta gratis" y "Entrar"
-  const openReg = () => { form.classList.remove('hidden'); toggle.classList.add('hidden'); form.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => em.focus(), 350); };
-  $('login').before(el('div', { id: 'lhero', class: 'hm-hero' },
-    el('small', {}, 'Bienvenido a Shop Fast'), el('h2', {}, 'Recarga tus juegos tú mismo, a cualquier hora'),
-    el('p', {}, 'Elige el juego, escribe tu ID y paga con saldo móvil, CUP o USDT. La recarga se entrega sola.'),
-    el('div', { class: 'hm-acts2' }, el('button', { class: 'gold', onclick: openReg }, 'Crear cuenta gratis'), el('button', { class: 'dark', onclick: () => { $('login').scrollIntoView({ behavior: 'smooth', block: 'start' }); setTimeout(() => $('lu').focus(), 350); } }, 'Entrar'))));
+  $('login').querySelector('img').after(el('div', { class: 'lbrand' }, el('b', {}, 'Shop Fast'), el('span', {}, 'Recargas de juegos al momento. Paga con saldo móvil, CUP o USDT.')));
 }).catch(() => {});
 
 /** Torneo "Furia de Recargas": botón 🏆 en la esquina derecha + tabla que se abre sola al entrar. */
@@ -660,7 +655,7 @@ async function resellerView() {
     if (!types.some(([k]) => k === pick.ptype)) pick.ptype = types.length ? types[0][0] : null;
     const list = byType.get(pick.ptype) || [];
     if (!list.some(p => p.id === pick.product)) pick.product = null;
-    const n = vars.size > 1 ? 3 : 2;
+    const n = 2; // la región elegida sale como barra, sin número
     put(buy, stepH(n, 'Elige tu recarga'),
       types.length > 1 ? el('div', { class: 'chips', style: 'margin-bottom:10px' }, ...types.map(([k, l]) => el('button', { class: 'chip' + (k === pick.ptype ? ' on' : ''), onclick: () => { pick.ptype = k; pick.product = null; renderBuy(); } }, `${l} (${byType.get(k).length})`))) : null,
       el('div', { class: 'pk-grid' }, ...list.map(p => { const pr = priceIn(p, payCur), sn = shortName(p.name), m = /^(.*?)\s*\((.+)\)\s*$/.exec(sn);
@@ -905,7 +900,7 @@ async function resellerView() {
   if (!tabs.some(t => t[0] === rtab) && !hidden.includes(rtab)) rtab = 'inicio';
   const goTab = k => { rtab = k; resellerView(); window.scrollTo(0, 0); };
   const CUR_NAME = { usdt: 'USDT', transfer: 'Transf.', mobile: 'Saldo móvil' };
-  const CUR_IC = { usdt: el('i', { class: 'dl' }, '$'), transfer: el('i', { class: 'ic' }, '🏛️'), mobile: el('i', { class: 'ic' }, '📱') };
+  const CUR_IC = { usdt: yIcon('coin'), transfer: yIcon('bank'), mobile: yIcon('phone') };
   put(out,
     me.maintenance ? (() => {
       const m = String(me.maintenance.msg || '').trim(), short = m.length <= 20;
@@ -918,7 +913,7 @@ async function resellerView() {
       if (!long) return el('div', { class: 'ann static' }, icon('shield', 'shield'), el('span', {}, me.announcement));
       return el('details', { class: 'ann' }, el('summary', {}, icon('shield', 'shield'), el('span', {}, lines[0]), el('em', {}, 'Ver todo')), el('div', { class: 'annb' }, me.announcement));
     })() : null,
-    rtab !== 'inicio' && rtab !== 'saldo' ? null : el('div', { class: 'card hero' }, el('div', { class: 'heroh' }, el('span', {}, icon('wallet'), 'Mis saldos'), ASIS ? el('span', { class: 'asistag' }, '🤝 Asistente de ' + extra.assistant_of) : el('button', { onclick: () => { rtab = 'saldo'; resellerView(); } }, icon('plane'), CLI ? 'Depositar' : 'Pedir saldo')),
+    rtab !== 'inicio' && rtab !== 'saldo' ? null : el('div', { class: 'card hero' }, el('div', { class: 'heroh' }, el('span', {}, 'Saldo disponible'), ASIS ? el('span', { class: 'asistag' }, 'Asistente de ' + extra.assistant_of) : rtab === 'saldo' ? null : el('button', { class: 'dark sm', onclick: () => { rtab = 'saldo'; resellerView(); } }, yIcon('plus'), CLI ? 'Depositar' : 'Pedir saldo')),
       DPAUSE && rtab !== 'saldo' ? el('div', { class: 'msg warn', style: 'margin:0 0 10px' }, '⛔ ' + me.deposits.msg) : null,
       ASIS && extra.bal_locked ? el('div', { class: 'msg err', style: 'margin:0 0 10px' }, '🔒 Tu saldo está bloqueado por tu revendedor. No puedes hacer recargas hasta que lo desbloquee.') : null,
       el('div', { class: 'bal3' }, ...CURS.map(c => el('div', { class: 't-' + c }, el('span', {}, CUR_IC[c].cloneNode(true), CUR_NAME[c]),
@@ -973,11 +968,7 @@ async function resellerView() {
     const gl = [...fams.keys()], go = f => { pick.family = f; pick.variant = null; pick.product = null; goTab('recargar'); };
     const recent = orders.slice(0, 3);
     put(out,
-      el('div', { class: 'hm-hero' },
-        el('small', {}, 'Bienvenido a ' + (storeInfo.name || 'Shop Fast')),
-        el('h2', {}, 'Recarga tus juegos tú mismo, a cualquier hora'),
-        el('p', {}, 'Elige el juego, escribe tu ID y paga con saldo móvil, CUP o USDT. La recarga se entrega sola.'),
-        el('div', { class: 'hm-acts2' }, el('button', { class: 'gold', onclick: () => goTab('recargar') }, '⚡ Recargar ahora'), ASIS ? el('button', { class: 'dark', onclick: () => goTab('historial') }, 'Mis pedidos') : el('button', { class: 'dark', onclick: () => goTab('saldo') }, CLI ? 'Depositar' : 'Pedir saldo'))),
+      el('button', { class: 'gold hm-cta', onclick: () => goTab('recargar') }, yIcon('bolt'), 'Recargar ahora'),
       gl.length ? el('div', { class: 'hm-sec' }, el('div', { class: 'hm-sech' }, el('b', {}, '🎮 Juegos'), gl.length > 3 ? el('span', {}, 'Desliza ›') : null),
         el('div', { class: 'hm-scroll' }, ...gl.map(f => el('button', { class: 'gpill', onclick: () => go(f) }, f)))) : null,
       !CLI && !ASIS ? el('button', { class: 'hm-link', onclick: () => goTab('ventas') }, el('span', {}, '📈'), el('div', {}, el('b', {}, 'Mis ventas'), el('small', {}, 'Hoy, ayer, semana, mes y total consumido')), el('i', {}, '›')) : null,

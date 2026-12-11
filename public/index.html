@@ -847,6 +847,95 @@ body.yx .heroh>span svg.yi{width:1.2em;height:1.2em}
 @keyframes fIn{from{opacity:0;transform:translateY(-4px)}}
 body.yx .fbody>.card.fcard{background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important;margin:0!important}
 @media (prefers-reduced-motion:reduce){.fbody{animation:none}.fch{transition:none}}
+/* =================== ACABADO PROFESIONAL (tienda) ===================
+   Un fondo liso, tarjetas planas, un solo acento (dorado) para la acción principal y violeta solo para lo seleccionado. */
+body.yx{--y-bg:#0f1126;--y-sf:#171a33;--y-sf2:#1d2040;--y-line:#272b4d;--y-line2:#34396a;--y-mut:#9097c0;--y-ink:#f1f2fa;
+  background:radial-gradient(120% 60% at 50% -10%,#241b52 0%,transparent 60%),var(--y-bg)!important;background-attachment:fixed!important;font-size:15px;-webkit-font-smoothing:antialiased}
+html.xmas body.yx #xmas i:nth-child(3){display:none}html.xmas body.yx #xmas{opacity:.35}
+body.yx h2,body.yx h3,body.yx .card h2,body.yx b{font-weight:700!important}
+body.yx header{padding:14px 16px 6px!important}
+body.yx .brand img{width:40px!important;height:40px!important;box-shadow:none!important;border:1px solid var(--y-line)!important}
+body.yx .brand b,body.yx .bn{font-size:1.15rem!important;font-weight:700!important}
+body.yx .bn em{color:var(--coin)!important}
+body.yx #who{background:none!important;border:0!important;box-shadow:none!important;gap:6px}
+body.yx #who .acct,body.yx #who a{width:40px;height:40px;padding:0!important;display:grid!important;place-items:center;background:var(--y-sf)!important;border:1px solid var(--y-line)!important;border-radius:12px!important}
+/* tarjetas planas */
+body.yx .card:not(.login),body.yx .fold,body.yx .hm-o,body.yx .hm-link,body.yx .gname,body.yx .gpill,body.yx .empty-state{background:var(--y-sf)!important;border:1px solid var(--y-line)!important;box-shadow:none!important;border-radius:16px!important}
+body.yx .fold[open]{border-color:var(--y-line2)!important;box-shadow:none!important}
+body.yx .fic{background:var(--y-sf2)!important;box-shadow:none!important;color:var(--coin)}
+body.yx .fold[open] .fch{background:var(--y-sf2)!important;color:var(--y-ink)}
+/* aviso: barra fina a la izquierda, sin escudo */
+body.yx .ann{background:var(--y-sf)!important;border:1px solid var(--y-line)!important;border-left:3px solid var(--coin)!important;border-radius:12px!important;font-weight:600!important;color:var(--y-ink)!important}
+body.yx .ann .shield{display:none!important}
+body.yx .ann summary em,body.yx .ann summary .more{background:none!important;color:var(--coin)!important;border:0!important;box-shadow:none!important;padding:0!important;font-weight:700}
+/* saldo disponible */
+body.yx .card.hero{background:var(--y-sf)!important;border:1px solid var(--y-line)!important;box-shadow:none!important;padding:16px!important}
+body.yx .heroh{margin-bottom:12px!important}
+body.yx .heroh>span{font-size:.85rem!important;font-weight:600!important;color:var(--y-mut)!important;text-transform:uppercase;letter-spacing:.06em}
+body.yx .heroh button{min-height:36px!important;padding:6px 12px!important;font-size:.85rem!important;border-radius:10px!important}
+body.yx .heroh button svg.yi{margin-right:.3em}
+body.yx .bal3{gap:8px!important}
+body.yx .bal3>div{background:var(--y-bg)!important;border:1px solid var(--y-line)!important;box-shadow:none!important;border-radius:12px!important;padding:12px 6px 10px!important;align-items:flex-start!important;text-align:left!important}
+body.yx .bal3>div::before,body.yx .bal3>div::after{display:none!important}
+body.yx .bal3 span{color:var(--y-mut)!important;font-size:.72rem!important;font-weight:600!important;display:flex!important;align-items:center;gap:4px;padding-left:4px}
+body.yx .bal3 span svg.yi{width:14px!important;height:14px!important;margin:0!important;color:var(--y-mut)}
+body.yx .bal3 b{font-size:1.35rem!important;font-weight:700!important;color:var(--y-ink)!important;text-shadow:none!important;margin:6px 0 0!important;padding-left:4px;font-variant-numeric:tabular-nums}
+body.yx .bal3 small{background:none!important;border:0!important;padding:0 0 0 4px!important;color:var(--y-mut)!important;font-size:.68rem!important;font-weight:600!important;box-shadow:none!important}
+/* botones */
+body.yx button:not(.sec):not(.ghost):not(.chip):not(.red):not(.grn):not(.dark):not(.gback):not(.gchange):not(.gname):not(.gpill):not(.reg):not(.qb):not(.evx):not(.evfab):not(.pk):not(.gtile):not(.hm-game):not(.hm-link):not(.lnk):not(.paywith button):not(.dock button):not(.acct):not(.pkitem):not(.clr),body.yx button.gold,body.yx .chip.on{background:var(--coin)!important;color:#15172b!important;box-shadow:none!important;border:0!important;font-weight:700!important}
+body.yx button.sec,body.yx button.dark,body.yx .chip:not(.on){background:var(--y-sf2)!important;border:1px solid var(--y-line2)!important;color:var(--y-ink)!important;font-weight:600!important}
+body.yx button:active{transform:scale(.985)}
+body.yx .hm-cta{width:100%;min-height:54px!important;margin:4px 0 6px;font-size:1.05rem!important;border-radius:14px!important;display:flex!important;align-items:center;justify-content:center;gap:4px}
+/* compra */
+body.yx .step-h{background:none!important;clip-path:none!important;padding:0!important;margin:20px 0 10px!important;border-radius:0!important}
+body.yx .step-h .sn{width:24px;height:24px;font-size:.8rem;box-shadow:none}
+body.yx .step-h b{font-size:1rem}
+body.yx .gopen{background:var(--y-sf)!important;border:1px solid var(--y-line)!important;animation:none}
+body.yx .gopen .gchange{color:var(--y-ink)!important;background:var(--y-sf2)!important;border:1px solid var(--y-line2)!important}
+body.yx .seg.paywith button{background:var(--y-sf)!important;border:1px solid var(--y-line)!important}
+body.yx .seg.paywith button.on{background:#231d55!important;border-color:#8b7bff!important;box-shadow:none!important}
+body.yx .pk{background:var(--y-sf)!important;border:1px solid var(--y-line)!important;min-height:120px!important}
+body.yx .pk-ic{width:38px;height:38px;border-radius:10px;background:var(--y-sf2)!important;box-shadow:none!important}
+body.yx .pk-ic svg.yi{width:20px;height:20px}
+body.yx .pk-pr{border-top:1px solid var(--y-line)!important;font-variant-numeric:tabular-nums}
+body.yx .pk.on{border-color:var(--coin)!important;box-shadow:inset 0 0 0 1px var(--coin)!important;background:#1d1c33!important}
+body.yx .pk.on .pk-ic{background:var(--coin)!important;box-shadow:none!important}body.yx .pk.on .pk-ic svg.yi{color:#15172b}
+body.yx .selpk{background:var(--y-sf)!important;border:1px solid var(--y-line)!important}
+body.yx .paysum3>div{background:var(--y-sf)!important;border:1px solid var(--y-line)!important}
+body.yx button.paybtn.need{background:#5b45d6!important;box-shadow:none!important}
+body.yx .qbox,body.yx .stepper{background:var(--y-sf)!important;border:1px solid var(--y-line)!important;box-shadow:none!important}
+body.yx .gname i{color:var(--y-mut)}
+/* menú de abajo: sin borde giratorio ni luces */
+body.yx .dock{background:#171a33f2!important;border:1px solid var(--y-line2);box-shadow:0 8px 24px rgba(0,0,0,.4)}
+body.yx .dock::before,html.xmas body.yx .dock::after{display:none!important}
+body.yx #dock button[aria-current=page]{background:var(--coin)!important;box-shadow:none!important}
+/* botones flotantes discretos, sin tapar el contenido */
+body.yx .wafab{padding:0!important;width:46px;height:46px;justify-content:center;box-shadow:0 6px 16px rgba(0,0,0,.35)!important}
+body.yx .wafab .wat{display:none}body.yx .wafab img,body.yx .wafab .waic{width:46px;height:46px;background:none}
+body.yx .evfab{width:46px;height:46px;padding:0!important;border-radius:50%!important;justify-content:center;animation:none!important;background:var(--y-sf)!important;border:1px solid var(--coin)!important;box-shadow:0 6px 16px rgba(0,0,0,.35)!important;color:var(--coin)!important}
+body.yx .evfab span{font-size:1.2rem}body.yx .evfab small{display:none}
+body.yx:has(#dock) .wafab{right:12px!important}body.yx:has(#dock) .evfab{right:12px!important;bottom:calc(8.6rem + env(safe-area-inset-bottom,0px))!important}
+body.yx main{padding-bottom:150px!important}
+/* entrada: una sola tarjeta */
+body.yx #lhero{display:none!important}
+body.yx .card.login{margin-top:18px!important;padding:24px 20px!important;border:1px solid var(--y-line)!important}
+body.yx .card.login img{width:64px!important;height:64px!important;border:1px solid var(--y-line2)!important;box-shadow:none!important}
+.lbrand{text-align:center;margin:-4px 0 10px;display:grid;gap:4px}.lbrand b{font-size:1.35rem;font-weight:700}.lbrand span{color:var(--y-mut);font-size:.9rem}
+body.yx .card.login>h2{display:none}
+body.yx .card.login>.sub{display:none}
+/* sin sombras heredadas en ningún botón de la tienda; entrada sin marca repetida */
+html body.yx button:not(#_),html body.yx .chip:not(#_),html body.yx .qstep:not(#_),html body.yx .qb:not(#_){box-shadow:none!important;text-shadow:none!important}
+html body.yx .qb:not(#_){background:var(--y-sf2)!important;border:1px solid var(--y-line2)!important;color:var(--y-ink)!important}
+html body.yx .qb.plus:not(#_),html body.yx .qb:last-child:not(#_){background:var(--coin)!important;color:#15172b!important;border:0!important}
+html body.yx .qstep:not(#_){background:var(--y-bg)!important;border:1px solid var(--y-line)!important}
+body.yx.logged-out header{display:none!important}
+body.yx.logged-out .card.login{margin-top:max(24px,8vh)!important}
+body.yx .msg.warn{background:#2a2414!important;border:1px solid #5c4a1c!important;color:#f3e3b5!important;box-shadow:none!important}
+body.yx .msg.err{background:#2a1418!important;border:1px solid #5c1c26!important;box-shadow:none!important}
+body.yx .msg.ok{background:#11281d!important;border:1px solid #1c5c3b!important;box-shadow:none!important}
+body.yx .payinfo{background:var(--y-bg)!important;border:1px solid var(--y-line2)!important;border-radius:12px!important;box-shadow:none!important}
+body.yx .payinfo *{text-shadow:none!important}
+body.yx .payinfo .pl span{color:var(--y-ink)!important;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.04em}
 </style><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=Sora:wght@600;700;800&display=swap" rel="stylesheet"></head><body>
 <div id="xmas" aria-hidden="true"><i></i><i></i><i></i></div><script>(function(){var d=new Date(),m=d.getMonth(),n=d.getDate();if(m===11||(m===0&&n<=6))document.documentElement.classList.add("xmas");})();</script>
 <header><div class="brand"><img src="logo.jpg" alt=""><b><span class="bn">Shop <em>Fast</em></span></b></div><span id="who"></span></header>
