@@ -1,3 +1,5 @@
+/* Nieve de Navidad: del 1 de diciembre al 6 de enero (antes era un script dentro del HTML, que la política de seguridad bloqueaba). */
+{ const d = new Date(), m = d.getMonth(), n = d.getDate(); if (m === 11 || (m === 0 && n <= 6)) document.documentElement.classList.add('xmas'); }
 'use strict';
 document.head.append(Object.assign(document.createElement('style'), { textContent: '.secban{display:flex;justify-content:space-between;align-items:center;gap:12px;background:linear-gradient(135deg,#3a1414,#2a1a0a);border:1px solid #ef444466;border-radius:16px;padding:12px 14px;margin-bottom:12px}.secban .mut{font-size:.85rem;margin-top:2px}.seclist{display:grid;gap:10px}.secitem{display:flex;gap:12px;align-items:flex-start}.secitem .mut{font-size:.85rem}.secdot{flex:0 0 26px;height:26px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:.85rem}.secdot.ok{background:#052e16;color:#86efac}.secdot.bad{background:#3a1414;color:#fca5a5}.tabsx{overflow-x:auto;display:flex;flex-wrap:nowrap}.paycard{border:1px solid #ff7a0055;background:linear-gradient(180deg,#201508,#17171c)}.paycard .ph{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}.pill.wait{background:#ff7a0022;color:#ffb066;border-radius:999px;padding:4px 12px;font-size:.82rem;font-weight:700}.pl{font-size:.78rem;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:var(--mut);margin-bottom:4px}.netrow{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 0}.netrow span{background:#ffffff0d;border:1px solid #ffffff14;border-radius:999px;padding:4px 10px;font-size:.78rem;color:#d4d4d8}.tip{margin-top:12px;background:#3b2a06;color:#fcd34d;border-radius:12px;padding:10px 12px;font-size:.85rem;line-height:1.4}.steps3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0 12px}.steps3 span{background:#ffffff0a;border-radius:12px;padding:8px 4px;text-align:center;font-size:.78rem;color:#c9c9d1}.steps3 b{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#ff7a00;color:#fff;font-size:.75rem;margin-right:3px}.qa{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.payexact{font-size:2rem;font-weight:800;color:#ff9a3c;letter-spacing:.5px;margin:6px 0;overflow-wrap:anywhere}.payexact small{font-size:1rem;color:var(--mut)}.storelogo{width:56px;height:56px;border-radius:14px;object-fit:cover;border:1px solid var(--line)}.addr{font-family:ui-monospace,Menlo,monospace;font-size:.92rem;word-break:break-all;background:#000;border:1px dashed #ff7a0080;color:#ffd7b0;padding:12px;border-radius:10px;margin-top:6px}.addr-s{font-family:ui-monospace,monospace;word-break:break-all;font-size:.75rem}.msg a,.mut a{color:var(--pri)}.proof{display:block;max-width:100%;max-height:380px;border-radius:10px;margin-top:8px;border:1px solid var(--line);cursor:zoom-in}.payinfo{background:#000;border:1px dashed #ff7a0080;border-radius:10px;padding:6px 12px}.payinfo .pl{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid #ffffff12;overflow-wrap:anywhere}.payinfo .pl:last-child{border:0}.payinfo .pl span{color:#ffd7b0}.steps{margin:0 0 10px;padding-left:20px;color:var(--mut);font-size:.88rem}.steps li{margin:3px 0}.big{font-size:1.05rem;padding:13px}.zoom{position:fixed;inset:0;background:#000e;z-index:50;display:flex;align-items:center;justify-content:center;padding:10px;cursor:zoom-out}.zoom img{max-width:100%;max-height:100%;border-radius:8px}.row3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:4px 0}.row3 .fld{font-size:.78rem;min-width:0}.row3 input{padding:10px 8px;font-size:.95rem}.bals{display:grid;gap:6px;margin:6px 0 4px}.bals>div{display:flex;justify-content:space-between;align-items:baseline;background:#0000002a;border-radius:10px;padding:8px 12px}.bals span{font-size:.88rem;color:#ffedd5}.bals b{font-size:1.35rem;font-weight:900}.bals small{font-size:.8rem;font-weight:700}.paych{display:flex;flex-direction:column;align-items:flex-start;border-radius:12px;text-align:left}.paych small{font-weight:500;font-size:.74rem;opacity:.8}.paych.low:not(.on){opacity:.55}' }));
 const $ = id => document.getElementById(id);
@@ -802,7 +804,7 @@ async function resellerView() {
     const reqBox = el('div'), pf = depPrefill && depPrefill.method === method ? depPrefill : null;
     if (pf) depPrefill = null;
     const pfBanner = pf ? el('div', { class: 'pfban' }, el('b', {}, '🛒 Para pagar ' + pf.product), el('span', {}, `Deposita ${money(pf.amount, method)} por ${METHOD_L[method]}. Cuando se abone, vuelve a Recargas y paga con un toque.`)) : null;
-    const proof = proofPicker(m => msg(reqBox, m, 'err'));
+    const proof = proofPicker(m => msg(reqBox, m, 'err')); proof.node.classList.add('ndproof');
     const note = el('input', { placeholder: 'Nota (opcional)', maxlength: '300' });
     const submit = async (btn, body, waitText) => {
       if (proof.busy()) return msg(reqBox, 'Espera a que termine de procesarse la foto.', 'warn');
@@ -815,12 +817,12 @@ async function resellerView() {
     };
 
     if (method === 'usdt') {
-      const amount = el('input', { type: 'number', inputmode: 'decimal', min: '0.01', step: '0.01', placeholder: 'Cuánto USDT vas a enviar (desde 0.01)' });
+      const amount = el('input', { type: 'number', inputmode: 'decimal', min: '0.01', step: '0.01', placeholder: 'Monto en USDT (desde 0.01)', 'aria-label': 'Cuánto USDT vas a enviar' });
       if (pf && pf.method === 'usdt') amount.value = pf.amount.toFixed(2);
       const copyBtn = el('button', { class: 'sec sm' }, 'Copiar dirección');
       copyBtn.onclick = async () => { try { await navigator.clipboard.writeText(dep.wallet); copyBtn.textContent = '✓ Copiada'; } catch { prompt('Copia:', dep.wallet); } };
       const warn = el('div', { class: 'msg err', style: 'margin:0 0 10px' }, '⚠ Solo USDT por la red BSC (BEP20). Si envías por otra red el dinero se pierde.');
-      const sendBtn = el('button', { class: 'big' }, dep.auto ? 'Generar mi monto exacto' : 'Enviar solicitud');
+      const sendBtn = el('button', { class: 'big ndgold' }, dep.auto ? 'Generar mi monto exacto' : 'Enviar solicitud');
       sendBtn.onclick = () => {
         const av = Number(String(amount.value).replace(',', '.'));
         if (!(av >= 0.01)) return msg(reqBox, 'Escribe un monto de 0.01 USDT o más.', 'err');
@@ -843,18 +845,19 @@ async function resellerView() {
             el('div', { class: 'mut' }, `Cuando llegue, se abonan solos los ${r.amount.toFixed(2)} USDT a tu saldo (1-2 min). Vence ${r.expires_at}.`),
             el('div', { class: 'tip' }, 'Si el monto no es exacto, no se reconoce solo. Si envías desde un exchange con comisión de retiro, asegúrate de que a la billetera le llegue ese monto.'));
         };
-        const qa = el('div', { class: 'qa' }, ...[5, 10, 20, 50].map(v => el('button', { type: 'button', class: 'chip', onclick: () => { amount.value = v; } }, v + ' USDT')));
+        const presets = el('div', { class: 'ndpre' }, ...[5, 10, 20, 50].map(v => el('button', { type: 'button', 'aria-pressed': 'false', 'data-v': v, onclick: () => { amount.value = v; sync(); } }, el('b', {}, String(v)), el('small', {}, 'USDT'))));
+        const sync = () => presets.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.v) === Number(String(amount.value).replace(',', '.')))));
+        amount.addEventListener('input', sync); sync();
         return el('div', {}, pfBanner, ...mine.map(payCard),
-          el('div', { class: 'card' }, el('h3', { style: 'margin:0 0 4px' }, mine.length ? 'Otro depósito' : 'Depositar USDT'),
-            el('div', { class: 'steps3' }, el('span', {}, el('b', {}, '1'), ' Monto'), el('span', {}, el('b', {}, '2'), ' Envías'), el('span', {}, el('b', {}, '3'), ' Se abona solo')),
-            el('div', { class: 'netrow', style: 'margin:0 0 10px' }, el('span', {}, '🌐 Red BSC (BEP20)'), el('span', {}, '💲 Solo USDT')),
-            qa, el('div', { class: 'row' }, amount), el('div', { class: 'acts' }, sendBtn),
-            el('div', { class: 'mut', style: 'margin-top:8px' }, 'Te damos un monto único (si pides 5 te toca, por ejemplo, 5.08). Se te abona completo, sin hash ni capturas.'), reqBox));
+          ndSection('usdt', 'Automático · desde 0.01 USDT',
+            ndStep(1, mine.length ? 'Otro depósito: elige cuánto vas a enviar' : 'Elige cuánto vas a enviar', [presets, amount, sendBtn, reqBox]),
+            ndStep(2, 'Envía ese monto exacto', [el('div', { class: 'ndchips' }, ndChip('Red BSC (BEP20)'), ndChip('Solo USDT')), ndTxt('Te damos un monto único: si pides 5 te toca, por ejemplo, 5.08. Por otra red el dinero se pierde.')]),
+            ndStep(3, 'Se abona solo', [ndTxt('Se abona completo en 1-2 minutos, sin hash ni capturas.')], true)));
       }
-      return el('div', {},
-        card('1. Envía USDT a esta billetera', warn, el('div', { class: 'addr' }, dep.wallet), el('div', { class: 'acts' }, copyBtn)),
-        card('2. Avisa tu envío', el('div', { class: 'mut', style: 'margin-bottom:8px' }, 'El admin revisará el pago y te abonará el saldo.'),
-          el('div', { class: 'row' }, amount), el('div', { class: 'row', style: 'margin-top:8px' }, note), proof.node, el('div', { class: 'acts' }, sendBtn), reqBox));
+      return ndSection('usdt', 'Lo confirma el admin',
+        ndStep(1, 'Envía USDT a esta billetera', [el('div', { class: 'ndchips' }, ndChip('Red BSC (BEP20)'), ndChip('Solo USDT')), ndValue('Billetera USDT', dep.wallet), ndTxt('Si envías por otra red el dinero se pierde.')]),
+        ndStep(2, 'Avisa que ya pagaste', [amount, note, proof.node, sendBtn, reqBox]),
+        ndStep(3, 'El admin confirma y se abona en tu saldo USDT', null, true));
     }
 
     // Transferencia bancaria o Saldo móvil (siempre revisión manual del admin)
@@ -862,12 +865,12 @@ async function resellerView() {
     const label = method === 'transfer' ? 'transferencia' : 'saldo móvil';
     const cupAmt = el('input', { type: 'number', inputmode: 'numeric', min: '1', step: '1', placeholder: 'Monto enviado en CUP' });
     if (pf) cupAmt.value = String(Math.ceil(pf.amount));
-    const equiv = el('div', { class: 'mut', style: 'margin:-2px 0 8px;font-weight:700;color:var(--ok)' });
+    const equiv = el('div', { class: 'ndeq' });
     cupAmt.oninput = () => {
       const v = Math.floor(Number(cupAmt.value));
       equiv.textContent = v > 0 ? `Se abonarán ${v.toLocaleString('es')} CUP a tu saldo ${CUR_LONG[method]}` : '';
     };
-    const sendBtn = el('button', { class: 'big' }, 'Enviar solicitud');
+    const sendBtn = el('button', { class: 'big ndgold' }, 'Enviar solicitud');
     // Clientes: número de transacción (transferencia) o teléfono de origen (saldo móvil), obligatorios
     const txRef = el('input', { placeholder: 'Número de transacción (del comprobante)', maxlength: '60', autocomplete: 'off', 'aria-label': 'Número de transacción' });
     const phone = el('input', { type: 'tel', inputmode: 'tel', placeholder: 'Teléfono desde el que enviaste (ej. 5355512345)', maxlength: '16', 'aria-label': 'Teléfono de origen' });
@@ -882,12 +885,10 @@ async function resellerView() {
       submit(sendBtn, { method, amount_cup: String(v), tx_ref: txRef.value.trim(), phone: phone.value.trim() }, 'Enviando… (subiendo la foto)');
     };
     if (pf) setTimeout(() => cupAmt.oninput && cupAmt.oninput(), 0);
-    return el('div', {}, pfBanner,
-      card(`1. Envía por ${label} a:`, payInfo(info)),
-      card('2. Avisa que ya pagaste',
-        el('ol', { class: 'steps' }, el('li', {}, 'Escribe cuántos CUP enviaste.'), el('li', {}, 'Adjunta la captura o foto del comprobante.'), el('li', {}, `El admin lo confirma y se te abona en tu saldo ${CUR_LONG[method]}.`)),
-        el('div', { class: 'row' }, cupAmt), equiv, extraF ? el('div', { class: 'row' }, extraF) : null, el('div', { class: 'row' }, note), proof.node,
-        el('div', { class: 'acts' }, sendBtn), reqBox));
+    return el('div', {}, pfBanner, ndSection(method, method === 'transfer' ? 'Lo confirma el admin' : 'Envía saldo y avisa con tu captura',
+      ndStep(1, method === 'transfer' ? 'Envía por transferencia' : 'Envía saldo móvil', ndPayInfo(info)),
+      ndStep(2, 'Avisa que ya pagaste', [cupAmt, equiv, extraF, note, proof.node, sendBtn, reqBox]),
+      ndStep(3, `El admin confirma y se abona en tu saldo ${method === 'transfer' ? 'CUP' : 'móvil'}`, null, true)));
   }
 
   const ASIS = !!extra.assistant_of, PAR = !ASIS && extra.assistants > 0, CLI = !!me.is_client, DPAUSE = !!(me.deposits && me.deposits.paused);
@@ -1084,8 +1085,7 @@ async function resellerView() {
     put(out, box,
       el('div', { class: 'depsum' }, ...[['pending', '⏳', 'Pendientes'], ['approved', '✅', 'Aprobados'], ['rejected', '❌', 'Rechazados']].map(([k, i, l]) => el('div', { class: 'ds ' + k }, el('span', {}, i), el('b', {}, String(cnt(k))), el('small', {}, l)))),
       DPAUSE ? card('Depósitos en pausa', el('div', { class: 'msg warn' }, me.deposits.msg)) : el('div', {},
-        methods.length > 1 ? el('div', { class: 'chips', style: 'margin-bottom:12px' }, ...methods.map(([k, l]) =>
-          el('button', { class: 'chip' + (depMethod === k ? ' on' : ''), onclick: () => { depMethod = k; try { sessionStorage.setItem('depM', k); } catch {} resellerView(); } }, l + (susp[k] ? ' ⏸' : '')))) : null,
+        methods.length > 1 ? ndTabs(methods, depMethod, susp, k => { depMethod = k; try { sessionStorage.setItem('depM', k); } catch {} resellerView(); }) : null,
         methods.length ? (susp[depMethod] ? card('Pagos en pausa', el('div', { class: 'msg warn' }, 'Los pagos por ' + METHOD_L[depMethod] + ' están suspendidos por ahora. Usa otro método.')) : depositForm(depMethod)) : card('Depositar', el('div', { class: 'mut' }, 'Todavía no hay métodos de pago configurados.'))),
       el('div', { class: 'card' }, el('h2', {}, 'Mis depósitos'), chipBox, listBox));
     paint();
@@ -1094,8 +1094,7 @@ async function resellerView() {
   if (rtab === 'saldo' && !CLI) {
     // Sub-pestañas: 3 métodos de depósito
     put(out, box,
-      methods.length > 1 ? el('div', { class: 'chips', style: 'margin-bottom:12px' }, ...methods.map(([k, l]) =>
-        el('button', { class: 'chip' + (depMethod === k ? ' on' : ''), onclick: () => { depMethod = k; try { sessionStorage.setItem('depM', k); } catch {} resellerView(); } }, l + (susp[k] ? ' ⏸' : '')))) : null,
+      methods.length > 1 ? ndTabs(methods, depMethod, susp, k => { depMethod = k; try { sessionStorage.setItem('depM', k); } catch {} resellerView(); }) : null,
       methods.length ? (susp[depMethod] ? card('Pagos en pausa', el('div', { class: 'msg warn' }, 'Los pagos por ' + METHOD_L[depMethod] + ' están suspendidos por ahora. Usa otro método o inténtalo más tarde.')) : depositForm(depMethod)) : card('Pedir saldo', el('div', { class: 'mut' }, 'El administrador todavía no configuró ninguna forma de pago. Escríbele para recargar saldo.')),
       card('Mis solicitudes', reqs.length ? el('div', { class: 'list' }, ...reqs.map(r => el('div', {},
         el('div', { class: 'l' }, el('div', {}, `#${r.id} · ${METHOD_L[r.method] || 'USDT'}`),
@@ -1169,6 +1168,7 @@ const YI = {
   shield: '<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/>',
   doc: '<path d="M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/>',
+  copy: '<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/>', ok: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
   plus: '<path d="M12 5v14M5 12h14"/>', minus: '<path d="M5 12h14"/>',
   refresh: '<path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4"/>',
   chat: '<path d="M4 5h16v11H9l-5 4V5Z"/>', trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
@@ -1181,6 +1181,43 @@ const YI = {
   google: '<path d="M20 12.2c0-.6 0-1.2-.2-1.7H12v3.3h4.5a3.9 3.9 0 0 1-1.7 2.5v2h2.7c1.6-1.4 2.5-3.6 2.5-6.1Z"/><path d="M12 20.5a8 8 0 0 0 5.5-2l-2.7-2a5 5 0 0 1-7.5-2.7H4.5v2.1A8.5 8.5 0 0 0 12 20.5Z"/><path d="M7.3 13.8a5 5 0 0 1 0-3.6V8.1H4.5a8.5 8.5 0 0 0 0 7.8Z"/><path d="M12 6.4a4.6 4.6 0 0 1 3.3 1.3l2.4-2.4A8 8 0 0 0 4.5 8.1l2.8 2.1A5 5 0 0 1 12 6.4Z"/>',
 };
 const yIcon = (n, cls = '') => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'yi ' + cls + ' yi-' + n); s.setAttribute('aria-hidden', 'true'); s.innerHTML = YI[n] || YI.sparkle; return s; };
+/* ===== Depósito estilo Neón: cada método tiene su color en la variable CSS --mc ===== */
+const ND_C = { usdt: 'usdt', transfer: 'bank', mobile: 'mobile' }, ND_IC = { usdt: 'coin', transfer: 'bank', mobile: 'phone' }, ND_NAME = { usdt: 'USDT', transfer: 'Transferencia', mobile: 'Saldo móvil' };
+/** Botón "Copiar" que cambia a "Copiado" 1.5 s. Copia sin espacios ni guiones. */
+function ndCopy(value, label) {
+  const b = el('button', { type: 'button', class: 'ndcopy', 'aria-label': 'Copiar ' + label });
+  const set = d => b.replaceChildren(yIcon(d ? 'ok' : 'copy'), d ? 'Copiado' : 'Copiar'); set(false);
+  b.onclick = async () => { const v = String(value).replace(/[\s-]/g, ''); try { await navigator.clipboard.writeText(v); } catch { prompt('Copia:', v); } set(true); setTimeout(() => set(false), 1500); };
+  return b;
+}
+/** Dato de pago grande y brillante, con su botón Copiar. */
+const ndValue = (label, value) => el('div', { class: 'ndval' }, el('div', { class: 'ndvh' }, el('span', {}, label), ndCopy(value, label.toLowerCase())), el('div', { class: 'ndvv' }, value));
+const ndChip = t => el('span', { class: 'ndchip' }, t);
+const ndTxt = t => el('p', { class: 'ndtxt' }, t);
+/** Paso numerado "Paso n de 3". done = paso final (marca de visto). */
+const ndStep = (n, title, kids, done) => el('li', { class: 'ndstep' + (done ? ' done' : '') },
+  el('div', { class: 'ndsh' }, el('span', { class: 'ndnum' }, done ? yIcon('ok') : String(n)), el('div', {}, el('small', {}, `Paso ${n} de 3`), el('h4', {}, title))),
+  kids && kids.filter(Boolean).length ? el('div', { class: 'ndsb' }, ...kids.filter(Boolean)) : null);
+/** Caja del método elegido: icono, "Depositar con X", subtítulo y los 3 pasos. */
+const ndSection = (k, short, ...steps) => el('section', { class: 'ndsec nd-' + ND_C[k] },
+  el('header', { class: 'ndhead' }, el('span', { class: 'ndhic' }, yIcon(ND_IC[k])), el('div', {}, el('h3', {}, 'Depositar con ', el('span', {}, ND_NAME[k])), el('p', {}, short))),
+  el('ol', { class: 'ndsteps' }, ...steps));
+/** Datos de pago que escribió el admin en Ajustes: cada línea con un número largo sale grande con Copiar; el resto, como texto. */
+function ndPayInfo(text) {
+  return String(text || '').split('\n').filter(l => l.trim()).map(line => {
+    const m = line.match(/[+\d][\d\s-]{4,}\d/);
+    if (!m || m[0].replace(/\D/g, '').length < 6) return ndTxt(line);
+    const label = line.replace(m[0], ' ').replace(/\s*:\s*/g, ' ').replace(/\s+/g, ' ').trim() || 'Número';
+    return ndValue(label, m[0].trim());
+  });
+}
+/** Selector de método: 3 botones grandes con icono y color propio. */
+const ndTabs = (methods, cur, susp, pick) => el('div', { class: 'ndpick' }, el('p', { class: 'ndlbl' }, 'Elige cómo quieres depositar'),
+  el('div', { class: 'ndtabs', role: 'tablist', 'aria-label': 'Método de pago' }, ...methods.map(([k]) => {
+    const on = k === cur;
+    return el('button', { type: 'button', role: 'tab', 'aria-selected': on ? 'true' : 'false', class: 'ndtab nd-' + ND_C[k] + (on ? ' on' : ''), onclick: () => pick(k) },
+      on ? el('span', { class: 'ndtick' }, yIcon('ok')) : null, el('span', { class: 'ndic' }, yIcon(ND_IC[k])), el('span', { class: 'ndname' }, ND_NAME[k]), susp[k] ? el('small', { class: 'ndoff' }, 'En pausa') : null);
+  })));
 /** Qué icono va en lugar de cada emoji (los que no están en la lista se quitan). */
 const EMO = { '⚡': 'bolt', '🧾': 'receipt', '💰': 'wallet', '👛': 'wallet', '👤': 'user', '👥': 'users', '🤝': 'users', '🙋': 'hand', '🛒': 'cart', '💲': 'coin', '💵': 'coin', '🪙': 'coin', '🏦': 'bank', '🏛': 'bank', '📱': 'phone', '📞': 'phone',
   '✅': 'check', '✔': 'check', '☑': 'check', '❌': 'x', '✖': 'x', '⏳': 'clock', '⌛': 'clock', '🕒': 'clock', '📷': 'camera', '📸': 'camera', '🖼': 'image', '📈': 'chart', '📊': 'chart', '🎮': 'game', '🕹': 'game', '💎': 'gem', '🎟': 'ticket', '🎫': 'ticket', '👑': 'crown',

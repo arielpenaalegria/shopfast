@@ -936,8 +936,71 @@ body.yx .msg.ok{background:#11281d!important;border:1px solid #1c5c3b!important;
 body.yx .payinfo{background:var(--y-bg)!important;border:1px solid var(--y-line2)!important;border-radius:12px!important;box-shadow:none!important}
 body.yx .payinfo *{text-shadow:none!important}
 body.yx .payinfo .pl span{color:var(--y-ink)!important;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.04em}
-</style><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=Sora:wght@600;700;800&display=swap" rel="stylesheet"></head><body>
-<div id="xmas" aria-hidden="true"><i></i><i></i><i></i></div><script>(function(){var d=new Date(),m=d.getMonth(),n=d.getDate();if(m===11||(m===0&&n<=6))document.documentElement.classList.add("xmas");})();</script>
+
+/* ===== DEPÓSITO NEÓN: métodos USDT / Transferencia / Saldo móvil. Color de cada método en --mc ===== */
+body.yx{--nd-bg:oklch(.17 .045 275);--nd-card:oklch(.225 .055 275);--nd-muted:oklch(.2 .05 275);--nd-sec:oklch(.29 .085 282);--nd-line:oklch(.36 .07 280);--nd-fg:oklch(.97 .01 270);--nd-mut:oklch(.74 .04 275);--nd-ring:oklch(.84 .16 86);--nd-gold:linear-gradient(90deg,oklch(.89 .14 94),oklch(.77 .17 72));--nd-goldfg:oklch(.2 .04 80)}
+.nd-usdt{--mc:oklch(.8 .2 152)}.nd-bank{--mc:oklch(.74 .15 238)}.nd-mobile{--mc:oklch(.76 .17 58)}
+.ndpick,.ndsec{font-family:Inter,ui-sans-serif,system-ui,sans-serif;color:var(--nd-fg)}
+.ndlbl{margin:0 0 8px;font-size:.88rem;font-weight:600;color:var(--nd-mut)}
+.ndtabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:16px}
+html body.yx button.ndtab:not(#_){position:relative;display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0;width:auto;margin:0;padding:12px 6px!important;border-radius:16px!important;border:2px solid var(--nd-line)!important;background:var(--nd-card)!important;color:var(--nd-fg)!important;opacity:.8;font:inherit;transition:transform .12s}
+html body.yx button.ndtab.on:not(#_){opacity:1;border-color:var(--mc)!important;background:color-mix(in oklch,var(--mc) 15%,var(--nd-card))!important;box-shadow:0 0 28px -6px var(--mc)!important}
+html body.yx button.ndtab:active{transform:scale(.95)}
+.ndic{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:color-mix(in oklch,var(--mc) 15%,transparent);color:var(--mc)}
+.ndtab.on .ndic{background:var(--mc);color:var(--nd-bg)}
+.ndic .yi{width:24px;height:24px}
+.ndname{display:block;max-width:100%;font-size:.86rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ndoff{font-size:.7rem;color:var(--nd-mut)}
+.ndtick{position:absolute;top:6px;right:6px;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--mc);color:var(--nd-bg)}
+.ndtick .yi{width:13px;height:13px;stroke-width:3.2}
+.ndsec{margin-bottom:14px;padding:12px;border-radius:28px;border:2px solid color-mix(in oklch,var(--mc) 70%,transparent);background:var(--nd-muted);box-shadow:0 0 28px -6px var(--mc)}
+.ndhead{display:flex;align-items:center;gap:12px;padding:8px 8px 16px}
+.ndhead>div{min-width:0}
+.ndhic{flex:0 0 48px;height:48px;display:grid;place-items:center;border-radius:16px;background:var(--mc);color:var(--nd-bg);box-shadow:0 0 28px -6px var(--mc)}
+.ndhic .yi{width:28px;height:28px}
+.ndhead h3,.ndsh h4{text-transform:none!important;letter-spacing:normal!important}
+.ndhead h3{margin:0;font-family:Sora,sans-serif;font-size:1.25rem;font-weight:700;line-height:1.2;color:var(--nd-fg)}
+.ndhead h3 span{color:var(--mc)}
+.ndhead p{margin:2px 0 0;font-size:.88rem;color:var(--nd-mut)}
+.ndsteps{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.ndstep{padding:16px;border-radius:16px;border:1px solid color-mix(in oklch,var(--mc) 30%,transparent);background:var(--nd-card)}
+.ndstep.done{border-color:color-mix(in oklch,var(--mc) 70%,transparent);background:color-mix(in oklch,var(--mc) 10%,var(--nd-card))}
+.ndsh{display:flex;align-items:center;gap:12px}
+.ndsh>div{min-width:0}
+.ndnum{flex:0 0 44px;height:44px;display:grid;place-items:center;border-radius:50%;background:var(--mc);color:var(--nd-bg);font-family:Sora,sans-serif;font-size:1.25rem;font-weight:700;box-shadow:0 0 28px -6px var(--mc)}
+.ndnum .yi{width:24px;height:24px;stroke-width:3}
+.ndsh small{display:block;font-size:.72rem;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--mc)}
+.ndsh h4{margin:0;font-family:Sora,sans-serif;font-size:1.08rem;font-weight:600;line-height:1.3;color:var(--nd-fg)}
+.ndsb{display:grid;gap:12px;margin-top:16px}
+.ndsb>*{margin:0!important}
+.ndsb>.msg:empty,.ndsb>div:empty{display:none}
+.ndtxt{margin:0;font-size:.88rem;line-height:1.45;color:var(--nd-mut)}
+.ndeq{font-size:.88rem;font-weight:700;color:var(--mc)}
+.ndchips{display:flex;flex-wrap:wrap;gap:8px}
+.ndchip{padding:4px 12px;border-radius:999px;border:1px solid color-mix(in oklch,var(--mc) 60%,transparent);background:color-mix(in oklch,var(--mc) 15%,transparent);font-size:.86rem;font-weight:600}
+.ndval{padding:16px;border-radius:16px;border:1px solid color-mix(in oklch,var(--mc) 50%,transparent);background:var(--nd-bg)}
+.ndvh{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.ndvh span{min-width:0;font-size:.72rem;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--nd-mut)}
+.ndvv{margin-top:8px;font-family:ui-monospace,Menlo,monospace;font-size:1.25rem;font-weight:700;letter-spacing:.04em;color:var(--mc);text-shadow:0 0 16px var(--mc);overflow-wrap:anywhere}
+html body.yx button.ndcopy:not(#_){display:inline-flex;align-items:center;gap:6px;flex-shrink:0;width:auto;margin:0;padding:8px 12px!important;border-radius:12px!important;border:1px solid var(--nd-line)!important;background:var(--nd-sec)!important;color:var(--nd-fg)!important;font:600 .86rem Inter,sans-serif}
+.ndcopy .yi{width:16px;height:16px}
+.ndpre{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+html body.yx .ndpre button:not(#_){display:block;width:auto;margin:0;padding:8px 2px!important;border-radius:12px!important;border:1px solid var(--nd-line)!important;background:var(--nd-sec)!important;color:var(--nd-fg)!important;text-align:center;line-height:1.2;font:inherit}
+html body.yx .ndpre button[aria-pressed="true"]:not(#_){border-color:var(--mc)!important;background:color-mix(in oklch,var(--mc) 20%,transparent)!important}
+.ndpre b{display:block;font-size:1rem}.ndpre small{display:block;font-size:.72rem;font-weight:500;color:var(--nd-mut)}
+html body.yx .ndsec input:not(#_){width:100%;margin:0;padding:12px 16px;border-radius:12px;border:1px solid var(--nd-line);background:var(--nd-muted);color:var(--nd-fg);font:400 1rem Inter,sans-serif;box-shadow:none}
+html body.yx .ndsec input[type=number]{-moz-appearance:textfield}
+html body.yx .ndsec input::-webkit-outer-spin-button,html body.yx .ndsec input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+html body.yx .ndsec input::placeholder{color:var(--nd-mut)}
+html body.yx .ndsec input:focus-visible{outline:2px solid var(--nd-ring);outline-offset:1px}
+html body.yx .ndproof>button:not(#_){display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:12px 16px!important;border-radius:12px!important;border:1px dashed color-mix(in oklch,var(--mc) 60%,transparent)!important;background:color-mix(in oklch,var(--mc) 10%,transparent)!important;color:var(--nd-fg)!important;font:600 .9rem Inter,sans-serif}
+.ndproof>button .yi{color:var(--mc)}
+.ndproof .acts{margin-top:8px}
+html body.yx button.ndgold:not(#_){width:100%;margin:0;padding:14px 16px!important;border:0!important;border-radius:16px!important;background:var(--nd-gold)!important;color:var(--nd-goldfg)!important;font:700 1rem Sora,sans-serif;box-shadow:0 10px 24px -12px oklch(.77 .17 72)!important;transition:transform .12s}
+html body.yx button.ndgold:active{transform:scale(.98)}
+html body.yx button.ndgold:disabled{opacity:.6}
+</style><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=Inter:wght@400;500;600;700&family=Sora:wght@600;700;800&display=swap" rel="stylesheet"></head><body>
+<div id="xmas" aria-hidden="true"><i></i><i></i><i></i></div>
 <header><div class="brand"><img src="logo.jpg" alt=""><b><span class="bn">Shop <em>Fast</em></span></b></div><span id="who"></span></header>
 <main>
  <div id="login" class="card login hidden"><img src="logo.jpg" alt="Shop Fast"><h2>Iniciar sesión</h2>
